@@ -1,0 +1,6 @@
+aeris/pi/results/
+aeris/sim/sim-results/
+aeris/sim/esp32_sim
+aeris/sim/power.flag
+aeris/test/t
+__pycache__/

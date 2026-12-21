@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Asagai Barbee portfolio</title>
-<meta name="claude:search" content="Personal engineering portfolio for an embedded systems and FPGA engineer. It opens with an interactive sensor fault-tolerance simulator where you inject sensor failures, invalid readings and link loss and watch the system fail over and recover. Below are project write-ups for a redundant-sensor prototype and an FPGA graphics pipeline, a project roadmap, test evidence tracker, and contact details.">
+<meta name="claude:search" content="Personal engineering portfolio for an embedded systems and FPGA engineer. It opens with an interactive sensor fault-tolerance simulator where you pick a sensor and inject power cuts, impossible readings, spikes, frozen values, drift, corrupted frames, link loss and firmware hangs, and watch the 2-of-3 voter isolate the fault and recover. Below are write-ups of a redundant-sensor prototype and an FPGA graphics pipeline, test evidence, a roadmap, and contact details.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">
 <style>
@@ -36,7 +36,7 @@ nav a{text-decoration:none;opacity:.85;padding:6px 0}nav a:hover{opacity:1;text-
 
 <style>
 #hero{background:linear-gradient(180deg,var(--sky),var(--sky2));color:#fff}
-#hero .wrap{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(24px,4vw,56px);align-items:center}
+#hero .wrap{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:clamp(24px,4vw,56px);align-items:center}
 #hero h1{font-size:clamp(36px,5.5vw,56px)}
 #hero p{color:#d6e6f2;font-size:17px}
 .tags{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 22px}
@@ -44,90 +44,120 @@ nav a{text-decoration:none;opacity:.85;padding:6px 0}nav a:hover{opacity:1;text-
 .cta{display:flex;gap:12px;flex-wrap:wrap}
 .cta a{background:#fff;color:var(--sky);font-weight:700;padding:11px 20px;border-radius:8px;text-decoration:none}
 .cta a+a{background:transparent;color:#fff;border:1px solid #ffffff88}
-@media(max-width:860px){#hero .wrap{grid-template-columns:minmax(0,1fr)}}
-/* simulator */
+@media(max-width:900px){#hero .wrap{grid-template-columns:minmax(0,1fr)}}
 .sim{background:#07141d;border:1px solid #2a4458;border-radius:16px;padding:16px;color:#e8f1f7;box-shadow:0 20px 50px #0006}
 .sim header{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
 .sim header b{font-stretch:112%;font-size:17px}
 .state{font-weight:800;padding:4px 12px;border-radius:6px;background:var(--ok);color:#03140a}
 .state.deg{background:var(--warn);color:#1d1600}.state.fail{background:var(--bad);color:#200600}
-.chans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.ch{background:#0d2231;border:2px solid #1f3b50;border-radius:12px;padding:12px}
+.chans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.2fr);gap:8px}
+.ch{background:#0d2231;border:2px solid #1f3b50;border-radius:12px;padding:10px}
 .ch.act{border-color:#4fc3ff}
 .ch small{display:block;color:#9fb8c9;font-size:13px}
-.ch .v{font-size:clamp(24px,3.4vw,34px);font-weight:800;font-stretch:112%;font-variant-numeric:tabular-nums;margin:4px 0}
+.ch .v{font-size:clamp(20px,2.6vw,28px);font-weight:800;font-stretch:112%;font-variant-numeric:tabular-nums;margin:2px 0}
 .ch .s{font-size:13px;font-weight:700}
 .s.ok{color:#4ee08f}.s.bad{color:#ff8466}.s.warn{color:#ffd24a}
-.out{background:#0d2231;border-color:#4fc3ff55}
-.btns{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}
-.btns button{min-height:44px;border-radius:8px;border:1px solid #3a5a72;background:#123147;color:#e8f1f7;font-size:14px;font-weight:600;padding:6px}
-.btns button:hover{background:#18405c}.btns button[aria-pressed=true]{background:#5a1f12;border-color:var(--bad)}
+.out{border-color:#4fc3ff55}
+.meters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:8px}
+.meters div{background:#0a1b27;border-radius:8px;padding:6px 8px}
+.meters small{display:block;color:#9fb8c9;font-size:13px}
+.meters b{font-variant-numeric:tabular-nums;font-size:16px}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0 6px}
+.ctl span{color:#9fb8c9;font-size:13px}
+.seg{display:flex;border:1px solid #3a5a72;border-radius:8px;overflow:hidden}
+.seg button{min-height:40px;min-width:44px;border:0;background:#123147;color:#e8f1f7;font-weight:700}
+.seg button[aria-pressed=true]{background:#4fc3ff;color:#06202f}
+.btns{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.btns button{min-height:44px;border-radius:8px;border:1px solid #3a5a72;background:#123147;color:#e8f1f7;font-size:13px;font-weight:600;padding:4px}
+.btns button:hover{background:#18405c}
+.btns .sys{border-color:#6b4f8a;background:#22193a}
 .btns #rec{background:#0f3a24;border-color:var(--ok)}
-.log{height:118px;overflow:auto;background:#040d13;border-radius:8px;padding:8px 10px;font:13px/1.5 ui-monospace,Menlo,monospace;color:#b9cddb}
+.log{height:112px;overflow:auto;background:#040d13;border-radius:8px;padding:8px 10px;font:13px/1.5 ui-monospace,Menlo,monospace;color:#b9cddb;margin-top:10px}
 .log .e{color:#ff9c84}.log .w{color:#ffd24a}.log .g{color:#6ff0a4}
 .note{font-size:13px;color:#9fb8c9;margin-top:10px}
-@media(max-width:520px){.chans{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.out{grid-column:1/-1}.btns{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.chans{grid-template-columns:repeat(3,minmax(0,1fr))}.out{grid-column:1/-1}.meters{grid-template-columns:repeat(2,minmax(0,1fr))}.btns{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 <section id="hero" class="band"><div class="wrap">
   <div>
     <h1>Embedded systems and FPGA engineer</h1>
     <p>I build hardware that keeps working when things go wrong: fault-tolerant sensor systems, FPGA gateware, and verified low-level software. I'm a Software Engineering senior at Grand Canyon University, graduating May 2027.</p>
-    <div class="tags"><span>VHDL</span><span>C / C++</span><span>Ada / SPARK</span><span>RISC-V</span><span>Raspberry Pi</span><span>Python</span></div>
+    <div class="tags"><span>VHDL</span><span>C / C++</span><span>FreeRTOS</span><span>Ada / SPARK</span><span>RISC-V</span><span>Raspberry Pi</span><span>Python</span></div>
     <div class="cta"><a href="#aeris">See AERIS</a><a href="#contact">Get in touch</a></div>
   </div>
   <div class="sim" aria-label="AERIS fault-tolerance simulator">
-    <header><b>AERIS live fault demo</b><span id="state" class="state">NORMAL</span></header>
+    <header><b>AERIS fault demo</b><span id="state" class="state">BOOTING</span></header>
     <div class="chans">
-      <div class="ch" id="chA"><small>Sensor A · primary</small><div class="v" id="vA">--</div><div class="s ok" id="sA">OK</div></div>
-      <div class="ch" id="chB"><small>Sensor B · backup</small><div class="v" id="vB">--</div><div class="s ok" id="sB">STANDBY</div></div>
-      <div class="ch out"><small>Output · <span id="src">A</span></small><div class="v" id="vO">--</div><div class="s ok" id="sL">Link to Pi: OK</div></div>
+      <div class="ch" id="ch0"><small>Sensor A · primary</small><div class="v" id="v0">--</div><div class="s ok" id="s0">--</div></div>
+      <div class="ch" id="ch1"><small>Sensor B</small><div class="v" id="v1">--</div><div class="s ok" id="s1">--</div></div>
+      <div class="ch" id="ch2"><small>Sensor C</small><div class="v" id="v2">--</div><div class="s ok" id="s2">--</div></div>
+      <div class="ch out"><small>Voted output</small><div class="v" id="vo">--</div><div class="s ok" id="vm">--</div></div>
+    </div>
+    <div class="meters">
+      <div><small>Failover latency</small><b id="mLat">--</b></div>
+      <div><small>Failovers</small><b id="mFo">0</b></div>
+      <div><small>CRC errors caught</small><b id="mCrc">0</b></div>
+      <div><small>Link to Pi</small><b id="mLink">OK</b></div>
+    </div>
+    <div class="ctl"><span>Inject into sensor</span>
+      <div class="seg" role="group" aria-label="Target sensor"><button id="tA" aria-pressed="true">A</button><button id="tB" aria-pressed="false">B</button><button id="tC" aria-pressed="false">C</button></div>
     </div>
     <div class="btns">
-      <button id="fA" aria-pressed="false">Fail sensor A</button>
-      <button id="iA" aria-pressed="false">Invalid reading</button>
-      <button id="cL" aria-pressed="false">Cut comms link</button>
-      <button id="rec">Recover all</button>
+      <button id="fPow">Power cut</button><button id="fRng">Out of range</button><button id="fSpk">Spike</button><button id="fStk">Freeze</button><button id="fDrf">Drift</button>
+      <button id="fFlk">Flicker</button><button class="sys" id="fCrc">Corrupt frames</button><button class="sys" id="fLnk">Cut link</button><button class="sys" id="fHng">Hang firmware</button><button id="rec">Recover all</button>
     </div>
     <div class="log" id="log" aria-live="polite"></div>
-    <div class="note">Browser simulation of the AERIS fault-management logic, with temperature as the example reading. The hardware prototype is in progress.</div>
+    <div class="note">This runs the same fault-management rules as the AERIS firmware, ported to JavaScript, with temperature in °C. Hardware build in progress.</div>
   </div>
 </div></section>
 
 <style>
-#aeris .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);margin-top:12px}
-@media(max-width:860px){#aeris .grid{grid-template-columns:minmax(0,1fr)}}
+#aeris h3{margin-top:8px}
 .badge{display:inline-block;background:#fff1cc;color:#5a4300;font-weight:700;font-size:14px;padding:4px 12px;border-radius:6px;margin-bottom:14px}
-.flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 22px}
-.flow span{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px;font-weight:700;font-size:15px}
-.flow i{font-style:normal;color:var(--sub)}
+.arch{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1.4fr) auto minmax(0,1.2fr);gap:8px;align-items:center;margin:20px 0 28px}
+.arch .box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.arch .box b{display:block;font-size:16px}.arch .box small{color:var(--sub);font-size:14px}
+.arch .box.core{border:2px solid var(--sky2)}
+.arch i{font-style:normal;color:var(--sub);font-size:13px;text-align:center}
+@media(max-width:760px){.arch{grid-template-columns:minmax(0,1fr)}.arch i{transform:none}}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,56px)}
+@media(max-width:900px){.grid2{grid-template-columns:minmax(0,1fr)}}
 table{border-collapse:collapse;width:100%;font-size:15px}
-th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
 th{font-size:14px;color:var(--sub);font-weight:600}
-.pend{color:#9a6b00;font-weight:700}
+.pass{color:var(--ok);font-weight:700}.pend{color:#9a6b00;font-weight:700}
 .road{display:grid;gap:8px;margin-top:8px}
-.r{display:grid;grid-template-columns:76px minmax(0,1fr);gap:12px;align-items:center}
+.r{display:grid;grid-template-columns:84px minmax(0,1fr);gap:12px;align-items:center}
 .r b{font-size:14px;font-variant-numeric:tabular-nums}
-.bar{position:relative;height:34px;background:var(--card);border-radius:6px}
-.bar div{position:absolute;top:0;bottom:0;background:var(--sky2);color:#fff;border-radius:6px;padding:0 10px;font-size:14px;display:flex;align-items:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.r div{background:var(--card);border-left:4px solid var(--sky2);border-radius:6px;padding:8px 12px;font-size:15px}
+.r div.done{border-color:var(--ok)}
+.src{margin-top:18px;font-size:15px}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--sub)}.stack td:empty{display:none}}
 </style>
 <section id="aeris" class="band"><div class="wrap">
-  <span class="badge">In development · prototype target Dec 30, 2026</span>
+  <span class="badge">In development · firmware and tests written · hardware target Dec 30, 2026</span>
   <h2>AERIS: a sensor system that survives its own failures</h2>
-  <p>AERIS checks every reading from redundant sensors, switches to the backup when the primary fails or reports something impossible, detects when the communication link goes quiet, and returns to normal once the fault clears. A Raspberry Pi 5 records telemetry and test results so that every behavior is backed by data.</p>
-  <div class="flow"><span>Read sensors</span><i>→</i><span>Validate range and freshness</span><i>→</i><span>Select healthy source</span><i>→</i><span>Display and log</span><i>→</i><span>Recover when the fault clears</span></div>
-  <div class="grid">
+  <p>Aircraft and spacecraft can't trust a single sensor, so AERIS doesn't either. Three sensors are cross-checked 50 times a second on an ESP32 running FreeRTOS. Every fault is detected, isolated and recovered from automatically, and each failover is timed. A Raspberry Pi 5 logs CRC-protected telemetry, injects faults, including a real power cut, and turns every test into recorded evidence.</p>
+  <div class="arch">
+    <div class="box"><b>3× BME280</b><small>Sensor A on its own I²C bus; B and C share the second</small></div>
+    <i>I²C →</i>
+    <div class="box core"><b>ESP32 · FreeRTOS</b><small>50 Hz sampler task, fault manager, 2-of-3 voter, OLED status, 2 s hardware watchdog</small></div>
+    <i>UART + CRC-16 ⇄</i>
+    <div class="box"><b>Raspberry Pi 5</b><small>Telemetry logger, link monitor, fault injector, automated test runner. GPIO23 cuts sensor A's power.</small></div>
+  </div>
+  <div class="grid2">
+    <div>
+      <h3>How AERIS decides a sensor is lying</h3>
+      <table class="stack"><thead><tr><th>Check</th><th>Catches</th><th>Rule</th></tr></thead><tbody id="fdir"></tbody></table>
+    </div>
     <div>
       <h3>Test evidence</h3>
-      <p style="color:var(--sub)">Each behavior gets a recorded test. Results will go here as they are captured.</p>
-      <table class="stack"><thead><tr><th>Scenario</th><th>Expected behavior</th><th>Status</th></tr></thead><tbody id="tests"></tbody></table>
-    </div>
-    <div>
-      <h3>Roadmap to the prototype</h3>
-      <p style="color:var(--sub)">December 20–30, 2026</p>
-      <div class="road" id="road"></div>
+      <p style="color:var(--sub);margin-bottom:6px">Every scenario is automated in the Pi test runner. The simulation column comes from the real fault-manager code running against a simulated ESP32. Hardware results replace it as the bench runs are recorded.</p>
+      <table class="stack"><thead><tr><th>Scenario</th><th>Simulation</th><th>Hardware</th></tr></thead><tbody id="tests"></tbody></table>
     </div>
   </div>
+  <h3 style="margin-top:36px">Roadmap to the prototype</h3>
+  <div class="road" id="road"></div>
+  <p class="src">Code: <a href="https://github.com/AsagaiBarbee/AsagaiBarbee.github.io/tree/main/aeris">firmware, ground station, unit tests and simulator on GitHub</a></p>
 </div></section>
 
 <style>
@@ -226,56 +256,94 @@ footer{padding:18px max(5vw,16px);font-size:14px;color:var(--sub)}
 
 <script>
 {
-const tests=[
- ["Normal operation","Both sensors valid, display shows healthy status"],
- ["Primary sensor failure","Primary stops responding and the backup is selected automatically"],
- ["Invalid reading","Out-of-range value is rejected with a message and never shown as data"],
- ["Communication failure","Link timeout is detected and flagged on the display"],
- ["Recovery","System returns to normal operation once the fault clears"]];
-document.getElementById('tests').innerHTML=tests.map(t=>`<tr><td><b>${t[0]}</b></td><td>${t[1]}</td><td class="pend">Pending</td></tr>`).join('');
+const fdir=[["Timeout","Dead or unplugged sensor","No fresh sample for 200 ms"],["Range","Impossible values","Outside −40 to 85 °C"],["Slew rate","Spikes, EMI glitches","Faster than 5 °C/s"],["Stuck-at","Frozen sensor","Identical temp and pressure for 1 s"],["2-of-3 voter","Slow drift","Over 1.5 °C from the median for 10 samples"],["Hysteresis","Chattering","10 clean samples before rejoining"],["CRC-16","Corrupted frames","Checked on every UART frame"],["Link timeout","Dead comms link","No frame for 500 ms"],["Watchdog","Firmware hang","2 s, resets and reports the cause"]];
+document.getElementById('fdir').innerHTML=fdir.map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');
 
-const road=[["Dec 20–21",0,2,"Hardware, wiring, repo setup"],["Dec 22–23",2,4,"Normal reads and display"],["Dec 24–25",4,6,"Validation and failover"],["Dec 26–27",6,8,"Comms link and timeout"],["Dec 28",8,9,"Recovery and Pi telemetry"],["Dec 29–30",9,11,"Record tests and demo video"]];
-document.getElementById('road').innerHTML=road.map(r=>`<div class="r"><b>${r[0]}</b><div class="bar"><div style="left:${r[1]/11*100}%;width:${(r[2]-r[1])/11*100}%;min-width:fit-content" title="${r[3]}">${r[3]}</div></div></div>`).join('');
+const tests=[["Normal operation","Pass · 9.8 Hz telemetry"],["Primary sensor power cut","Pass · 202 ms detect"],["Invalid reading rejected","Pass · 0 ms"],["Spike (slew rate)","Pass · 0 ms"],["Frozen sensor (stuck-at)","Pass · 988 ms"],["Drift (2-of-3 voter)","Pass · isolated"],["No chattering on recovery","Pass · 1 exclusion, 0 flaps"],["Corrupted frames (CRC-16)","Pass · 5 of 5 rejected"],["Comms timeout","Pass · 504 ms detect"],["Firmware hang (watchdog)","Pass · TASK_WDT reset"]];
+document.getElementById('tests').innerHTML=tests.map(t=>`<tr><td><b>${t[0]}</b></td><td class="pass">${t[1]}</td><td class="pend">Pending</td></tr>`).join('');
 
+const road=[["Dec 21",1,"Firmware, Pi test runner, unit tests and simulator written; all tests pass in simulation"],["Dec 22–23",0,"Parts arrive. Wire sensors, OLED and UART; flash ESP32; all three sensors reading"],["Dec 24–25",0,"Pi UART and GPIO power cut working; aeris.py log shows live CRC-checked telemetry"],["Dec 26–27",0,"Run the full hardware test suite; tune limits if real noise needs it"],["Dec 28",0,"Clean rerun of all 10 tests; save results, photos and the OLED during each fault"],["Dec 29–30",0,"Record a 2-minute demo video; put hardware numbers on this page"]];
+document.getElementById('road').innerHTML=road.map(r=>`<div class="r"><b>${r[0]}</b><div class="${r[1]?'done':''}">${r[1]?'Done: ':''}${r[2]}</div></div>`).join('');
+
+/* ---- Fault manager: same rules as aeris/firmware/aeris_esp32/fault_manager.cpp ---- */
+const C={min:-40,max:85,slew:5,timeout:200,stuck:50,dis:1.5,disN:10,rec:10};
+const HN={O:'OK',N:'NO DATA',R:'RANGE',S:'SLEW',K:'STUCK',D:'DISAGREE'};
+const med3=(a,b,c)=>Math.max(Math.min(a,b),Math.min(Math.max(a,b),c));
+let st,out;
+function resetFM(){st=[0,1,2].map(()=>({h:'O',inV:false,has:false,last:0,lastAux:0,lastMs:0,seen:0,stuck:0,stuckT:0,dRun:0,dT:0,good:0}));out={valid:false,v:0,mask:0,state:'FAILED',fo:out?out.fo:0,lat:out?out.lat:null}}
+function fault(i,h,onset,now){const s=st[i];s.h=h;s.good=0;if(s.inV){s.inV=false;out.fo++;out.lat=now-onset;log(`Sensor ${'ABC'[i]} excluded: ${HN[h]} (detected in ${now-onset} ms)`,'e')}}
+function check(i,now,x){const s=st[i];
+  if(!x.fresh){if(now-s.seen>C.timeout)fault(i,'N',s.seen,now);s.good=0;return false}
+  s.seen=now;
+  if(x.v<C.min||x.v>C.max){fault(i,'R',now,now);s.stuck=0;return false}
+  let ok=true;
+  if(s.has){const dt=Math.max(1,now-s.lastMs);if(Math.abs(x.v-s.last)*1000/dt>C.slew){fault(i,'S',now,now);ok=false}
+    if(x.v===s.last&&x.a===s.lastAux){if(s.stuck===0)s.stuckT=s.lastMs;s.stuck++;if(s.stuck>=C.stuck-1){fault(i,'K',s.stuckT,now);ok=false}}else s.stuck=0}
+  s.last=x.v;s.lastAux=x.a;s.lastMs=now;s.has=true;return ok}
+function update(now,X){
+  const pass=X.map((x,i)=>check(i,now,x));
+  if(pass.every(p=>p)){const m=med3(X[0].v,X[1].v,X[2].v);
+    X.forEach((x,i)=>{const s=st[i];if(Math.abs(x.v-m)>C.dis){if(s.dRun===0)s.dT=now;s.dRun++;if(s.dRun>=C.disN)fault(i,'D',s.dT,now);pass[i]=false}else s.dRun=0})}
+  else st.forEach(s=>s.dRun=0);
+  X.forEach((x,i)=>{const s=st[i];if(pass[i]){s.good++;if(!s.inV&&s.good>=C.rec){s.inV=true;s.h='O';log(`Sensor ${'ABC'[i]} rejoined after ${C.rec} clean samples`,'g')}}else if(x.fresh)s.good=0});
+  const v=st.filter(s=>s.inV).map(s=>s.last);out.mask=st.reduce((m,s,i)=>m|(s.inV?1<<i:0),0);out.valid=v.length>0;
+  out.v=v.length===3?med3(...v):v.length===2?(v[0]+v[1])/2:v[0];
+  out.state=['FAILED','CRITICAL','DEGRADED','NOMINAL'][v.length]}
+
+/* ---- simulated hardware and fault injection ---- */
 const $=id=>document.getElementById(id);
-const S={fA:false,iA:false,cL:false,lastA:0,lastB:0,lastLink:0,src:'A',state:'',linkOk:true};
-const TO=1500,MIN=-40,MAX=85;
-let base=22.4;
-const log=(m,c='')=>{const t=new Date().toLocaleTimeString([], {hour12:false});const d=document.createElement('div');if(c)d.className=c;d.textContent=`${t}  ${m}`;$('log').prepend(d);while($('log').children.length>40)$('log').lastChild.remove()};
-const setS=(el,txt,c)=>{el.textContent=txt;el.className='s '+c};
-let lastRejectLog=0;
-function tick(){
-  const now=Date.now();
-  base+= (Math.random()-.5)*.15;
-  let a=null,b=base+(Math.random()-.5)*.3;
-  if(!S.fA){a=S.iA?999.9:base+(Math.random()-.5)*.3;S.lastA=now}
-  S.lastB=now;
-  if(!S.cL)S.lastLink=now;
-  const aStale=now-S.lastA>TO, aInvalid=a!==null&&(a<MIN||a>MAX);
-  const aOk=!aStale&&!aInvalid&&a!==null;
-  const linkOk=now-S.lastLink<=TO;
-  $('vA').textContent=a===null?'--':(aInvalid?'ERR':a.toFixed(1)+'°');
-  if(aStale)setS($('sA'),'TIMEOUT','bad');else if(aInvalid)setS($('sA'),'REJECTED','bad');else setS($('sA'),'OK','ok');
-  $('vB').textContent=b.toFixed(1)+'°';
-  const src=aOk?'A':'B';
-  setS($('sB'),src==='B'?'ACTIVE':'STANDBY','ok');
-  if(src!==S.src){log(src==='B'?'Primary unhealthy, switching to backup sensor B':'Primary healthy again, switching back to sensor A',src==='B'?'w':'g');S.src=src}
-  if(aInvalid&&now-lastRejectLog>2000){log(`Rejected reading 999.9 from sensor A (valid range ${MIN} to ${MAX})`,'e');lastRejectLog=now}
-  $('chA').classList.toggle('act',src==='A');$('chB').classList.toggle('act',src==='B');
-  $('src').textContent='sensor '+src;
-  $('vO').textContent=linkOk?(src==='A'?a:b).toFixed(1)+'°':'--';
-  if(linkOk!==S.linkOk){log(linkOk?'Link restored, telemetry resumed':`No telemetry from the link for ${TO} ms, timeout detected`,linkOk?'g':'e');S.linkOk=linkOk}
-  setS($('sL'),linkOk?'Link to Pi: OK':'Link to Pi: TIMEOUT',linkOk?'ok':'bad');
-  const st=!linkOk?'COMMS FAULT':(src==='B'?'DEGRADED':'NORMAL');
-  if(st!==S.state){$('state').textContent=st;$('state').className='state'+(st==='NORMAL'?'':st==='DEGRADED'?' deg':' fail');if(S.state)log('System state: '+st,st==='NORMAL'?'g':'w');S.state=st}
+const inj=[null,null,null],drift=[0,0,0],frozen=[null,null,null],flk=[0,0,0],power=[true,true,true],ready=[true,true,true],offAt=[0,0,0];
+let target=0,tick=0,t0=performance.now(),base=22.4,hangUntil=0,flips=0,crc=0,muteUntil=0,lastFrame=0,linkUp=true,lastState='',raw=[null,null,null];
+const now=()=>Math.round(performance.now()-t0);
+function log(m,c=''){const d=document.createElement('div');if(c)d.className=c;const t=new Date().toLocaleTimeString([],{hour12:false});d.textContent=`${t}  ${m}`;$('log').prepend(d);while($('log').children.length>50)$('log').lastChild.remove()}
+function sample(){
+  const n=now();
+  if(n<hangUntil)return;                       // firmware hung: nothing runs
+  tick++;base+=(Math.random()-.5)*.004;
+  const X=[0,1,2].map(i=>{
+    if(!power[i]){ready[i]=false;offAt[i]=n;return{fresh:false}}
+    if(!ready[i]){if(n-offAt[i]>300)ready[i]=true;else return{fresh:false}}
+    let x={fresh:true,v:+(base+(Math.random()-.5)*.04).toFixed(2),a:101325+Math.round(Math.random()*8)};
+    switch(inj[i]){case'R':x.v=150;break;case'S':x.v+=20;inj[i]=null;break;case'K':if(!frozen[i])frozen[i]={...x};x={...frozen[i]};break;case'D':drift[i]+=.02;x.v+=drift[i];break;case'F':if(Math.floor(flk[i]++/3)%2===0)x.v=150;break}
+    return x});
+  raw=X.map(x=>x.fresh?x.v:null);
+  update(n,X);
+  if(out.state!==lastState){if(lastState)log('System state: '+out.state,out.state==='NOMINAL'?'g':'w');lastState=out.state}
 }
-const tog=(id,msg)=>{S[id]=!S[id];$(id).setAttribute('aria-pressed',S[id]);log((S[id]?'Injected: ':'Cleared: ')+msg,S[id]?'w':'g')};
-$('fA').addEventListener('click',()=>tog('fA','sensor A stopped responding'));
-$('iA').addEventListener('click',()=>tog('iA','sensor A sending out-of-range values'));
-$('cL').addEventListener('click',()=>tog('cL','comms link cut'));
-$('rec').addEventListener('click',()=>{for(const k of['fA','iA','cL']){S[k]=false;$(k).setAttribute('aria-pressed','false')}log('Recovery requested: all faults cleared','g')});
-log('System started, both sensors healthy','g');
-tick();setInterval(tick,400);
+function frame(){                              // 10 Hz telemetry to the Pi
+  const n=now();
+  if(n>=hangUntil&&n>=muteUntil){if(flips>0){flips--;crc++;log('Pi: frame failed CRC-16 check, rejected','e')}else lastFrame=n}
+  const up=n-lastFrame<=500;
+  if(up!==linkUp){linkUp=up;log(up?'Pi: link restored, telemetry resumed':'Pi: no valid frame for 500 ms, link timeout',up?'g':'e')}
+  draw()}
+function draw(){
+  for(let i=0;i<3;i++){const s=st[i];$('v'+i).textContent=raw[i]==null?'----':raw[i]>=100?'ERR':raw[i].toFixed(2)+'°';
+    $('s'+i).textContent=s.inV?'VOTING':(s.h==='O'?`JOINING ${s.good}/${C.rec}`:HN[s.h]);$('s'+i).className='s '+(s.inV?'ok':s.h==='O'?'warn':'bad');
+    $('ch'+i).classList.toggle('act',s.inV)}
+  $('vo').textContent=out.valid?out.v.toFixed(2)+'°':'INVALID';
+  $('vm').textContent=out.valid?'from '+[0,1,2].filter(i=>out.mask&1<<i).map(i=>'ABC'[i]).join(' + '):'no healthy sensor';
+  $('vm').className='s '+(out.valid?'ok':'bad');
+  $('mLat').textContent=out.lat==null?'--':out.lat+' ms';$('mFo').textContent=out.fo;$('mCrc').textContent=crc;
+  $('mLink').textContent=linkUp?'OK':'TIMEOUT';$('mLink').style.color=linkUp?'#4ee08f':'#ff8466';
+  const hung=now()<hangUntil;const s=hung?'HUNG':out.state;$('state').textContent=s;
+  $('state').className='state'+(s==='NOMINAL'?'':s==='DEGRADED'?' deg':' fail')}
+function setTarget(i){target=i;['tA','tB','tC'].forEach((id,k)=>$(id).setAttribute('aria-pressed',k===i))}
+['tA','tB','tC'].forEach((id,k)=>$(id).addEventListener('click',()=>setTarget(k)));
+const L=()=>'ABC'[target];
+function injectMode(m,label){inj[target]=m;drift[target]=0;frozen[target]=null;flk[target]=0;log(`Injected into ${L()}: ${label}`,'w')}
+$('fPow').addEventListener('click',()=>{power[target]=!power[target];$('fPow').textContent=power.some(p=>!p)?'Power on':'Power cut';log(power[target]?`Sensor ${L()} power restored`:`Sensor ${L()} power cut (Pi GPIO)`,power[target]?'g':'w')});
+$('fRng').addEventListener('click',()=>injectMode('R','reading 150 °C (impossible)'));
+$('fSpk').addEventListener('click',()=>injectMode('S','+20 °C spike for one sample'));
+$('fStk').addEventListener('click',()=>injectMode('K','sensor frozen on one value'));
+$('fDrf').addEventListener('click',()=>injectMode('D','drifting 1 °C/s (passes range and slew checks)'));
+$('fFlk').addEventListener('click',()=>injectMode('F','flickering bad/good every 3 samples'));
+$('fCrc').addEventListener('click',()=>{flips+=5;log('Injected: 5 telemetry frames corrupted after CRC','w')});
+$('fLnk').addEventListener('click',()=>{muteUntil=now()+2000;log('Injected: comms link silent for 2 s','w')});
+$('fHng').addEventListener('click',()=>{if(now()<hangUntil)return;hangUntil=now()+2000;log('Injected: firmware hang, watchdog not being fed','w');
+  setTimeout(()=>{resetFM();log('Watchdog fired after 2 s: ESP32 reset, reason TASK_WDT','e');log('Rebooted: sensors must earn their way back into the vote','w')},2000)});
+$('rec').addEventListener('click',()=>{for(let i=0;i<3;i++){inj[i]=null;drift[i]=0;frozen[i]=null;flk[i]=0;power[i]=true}$('fPow').textContent='Power cut';flips=0;muteUntil=0;log('All faults cleared, sensors re-earning trust','g')});
+resetFM();log('Boot: every sensor needs 10 clean samples before it may vote','g');
+setInterval(sample,20);setInterval(frame,100);
 }
 </script>
 </body>
