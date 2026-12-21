@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Asagai Barbee portfolio</title>
+<meta name="claude:search" content="Personal engineering portfolio for an embedded systems and FPGA engineer. It opens with an interactive sensor fault-tolerance simulator where you inject sensor failures, invalid readings and link loss and watch the system fail over and recover. Below are project write-ups for a redundant-sensor prototype and an FPGA graphics pipeline, a project roadmap, test evidence tracker, and contact details.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1217);--ink:light-dark(#0d1b24,#e8eef2);--sub:light-dark(#4a5b66,#9fb1bd);--line:light-dark(#d9e1e6,#22313b);--sky:#0c3b5e;--sky2:#0f4c78;--ok:#16a05c;--bad:#ff5a36;--warn:#f0b400;--card:light-dark(#f3f6f8,#121c23)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-stretch:112%;font-weight:800;line-height:1.05;margin:0 0 .4em}
+h2{font-size:clamp(30px,4.5vw,46px)}h3{font-size:21px;line-height:1.2}
+p{max-width:68ch;margin:0 0 1em}a{color:inherit}
+.band{padding-block:clamp(36px,5vw,72px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.scroll,pre{overflow-x:auto}
+button{font:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<style>
+nav{position:sticky;top:0;z-index:5;background:var(--sky);color:#fff;border-bottom:1px solid #ffffff22}
+nav .wrap{display:flex;gap:6px 22px;align-items:center;flex-wrap:wrap;padding:12px max(5vw,16px)}
+nav b{font-stretch:112%;font-size:18px;margin-right:auto}
+nav a{text-decoration:none;opacity:.85;padding:6px 0}nav a:hover{opacity:1;text-decoration:underline}
+</style>
+<nav><div class="wrap"><b>Asagai Barbee</b><a href="#aeris">AERIS</a><a href="#qogpu">QOGPU</a><a href="#more">More work</a><a href="#about">About</a><a href="#contact">Contact</a></div></nav>
+
+<style>
+#hero{background:linear-gradient(180deg,var(--sky),var(--sky2));color:#fff}
+#hero .wrap{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(24px,4vw,56px);align-items:center}
+#hero h1{font-size:clamp(36px,5.5vw,56px)}
+#hero p{color:#d6e6f2;font-size:17px}
+.tags{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 22px}
+.tags span{border:1px solid #ffffff44;border-radius:99px;padding:4px 12px;font-size:14px}
+.cta{display:flex;gap:12px;flex-wrap:wrap}
+.cta a{background:#fff;color:var(--sky);font-weight:700;padding:11px 20px;border-radius:8px;text-decoration:none}
+.cta a+a{background:transparent;color:#fff;border:1px solid #ffffff88}
+@media(max-width:860px){#hero .wrap{grid-template-columns:minmax(0,1fr)}}
+/* simulator */
+.sim{background:#07141d;border:1px solid #2a4458;border-radius:16px;padding:16px;color:#e8f1f7;box-shadow:0 20px 50px #0006}
+.sim header{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.sim header b{font-stretch:112%;font-size:17px}
+.state{font-weight:800;padding:4px 12px;border-radius:6px;background:var(--ok);color:#03140a}
+.state.deg{background:var(--warn);color:#1d1600}.state.fail{background:var(--bad);color:#200600}
+.chans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.ch{background:#0d2231;border:2px solid #1f3b50;border-radius:12px;padding:12px}
+.ch.act{border-color:#4fc3ff}
+.ch small{display:block;color:#9fb8c9;font-size:13px}
+.ch .v{font-size:clamp(24px,3.4vw,34px);font-weight:800;font-stretch:112%;font-variant-numeric:tabular-nums;margin:4px 0}
+.ch .s{font-size:13px;font-weight:700}
+.s.ok{color:#4ee08f}.s.bad{color:#ff8466}.s.warn{color:#ffd24a}
+.out{background:#0d2231;border-color:#4fc3ff55}
+.btns{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}
+.btns button{min-height:44px;border-radius:8px;border:1px solid #3a5a72;background:#123147;color:#e8f1f7;font-size:14px;font-weight:600;padding:6px}
+.btns button:hover{background:#18405c}.btns button[aria-pressed=true]{background:#5a1f12;border-color:var(--bad)}
+.btns #rec{background:#0f3a24;border-color:var(--ok)}
+.log{height:118px;overflow:auto;background:#040d13;border-radius:8px;padding:8px 10px;font:13px/1.5 ui-monospace,Menlo,monospace;color:#b9cddb}
+.log .e{color:#ff9c84}.log .w{color:#ffd24a}.log .g{color:#6ff0a4}
+.note{font-size:13px;color:#9fb8c9;margin-top:10px}
+@media(max-width:520px){.chans{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.out{grid-column:1/-1}.btns{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<section id="hero" class="band"><div class="wrap">
+  <div>
+    <h1>Embedded systems and FPGA engineer</h1>
+    <p>I build hardware that keeps working when things go wrong: fault-tolerant sensor systems, FPGA gateware, and verified low-level software. I'm a Software Engineering senior at Grand Canyon University, graduating May 2027.</p>
+    <div class="tags"><span>VHDL</span><span>C / C++</span><span>Ada / SPARK</span><span>RISC-V</span><span>Raspberry Pi</span><span>Python</span></div>
+    <div class="cta"><a href="#aeris">See AERIS</a><a href="#contact">Get in touch</a></div>
+  </div>
+  <div class="sim" aria-label="AERIS fault-tolerance simulator">
+    <header><b>AERIS live fault demo</b><span id="state" class="state">NORMAL</span></header>
+    <div class="chans">
+      <div class="ch" id="chA"><small>Sensor A · primary</small><div class="v" id="vA">--</div><div class="s ok" id="sA">OK</div></div>
+      <div class="ch" id="chB"><small>Sensor B · backup</small><div class="v" id="vB">--</div><div class="s ok" id="sB">STANDBY</div></div>
+      <div class="ch out"><small>Output · <span id="src">A</span></small><div class="v" id="vO">--</div><div class="s ok" id="sL">Link to Pi: OK</div></div>
+    </div>
+    <div class="btns">
+      <button id="fA" aria-pressed="false">Fail sensor A</button>
+      <button id="iA" aria-pressed="false">Invalid reading</button>
+      <button id="cL" aria-pressed="false">Cut comms link</button>
+      <button id="rec">Recover all</button>
+    </div>
+    <div class="log" id="log" aria-live="polite"></div>
+    <div class="note">Browser simulation of the AERIS fault-management logic, with temperature as the example reading. The hardware prototype is in progress.</div>
+  </div>
+</div></section>
+
+<style>
+#aeris .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);margin-top:12px}
+@media(max-width:860px){#aeris .grid{grid-template-columns:minmax(0,1fr)}}
+.badge{display:inline-block;background:#fff1cc;color:#5a4300;font-weight:700;font-size:14px;padding:4px 12px;border-radius:6px;margin-bottom:14px}
+.flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 22px}
+.flow span{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px;font-weight:700;font-size:15px}
+.flow i{font-style:normal;color:var(--sub)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:14px;color:var(--sub);font-weight:600}
+.pend{color:#9a6b00;font-weight:700}
+.road{display:grid;gap:8px;margin-top:8px}
+.r{display:grid;grid-template-columns:76px minmax(0,1fr);gap:12px;align-items:center}
+.r b{font-size:14px;font-variant-numeric:tabular-nums}
+.bar{position:relative;height:34px;background:var(--card);border-radius:6px}
+.bar div{position:absolute;top:0;bottom:0;background:var(--sky2);color:#fff;border-radius:6px;padding:0 10px;font-size:14px;display:flex;align-items:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--sub)}.stack td:empty{display:none}}
+</style>
+<section id="aeris" class="band"><div class="wrap">
+  <span class="badge">In development · prototype target Dec 30, 2026</span>
+  <h2>AERIS: a sensor system that survives its own failures</h2>
+  <p>AERIS checks every reading from redundant sensors, switches to the backup when the primary fails or reports something impossible, detects when the communication link goes quiet, and returns to normal once the fault clears. A Raspberry Pi 5 records telemetry and test results so that every behavior is backed by data.</p>
+  <div class="flow"><span>Read sensors</span><i>→</i><span>Validate range and freshness</span><i>→</i><span>Select healthy source</span><i>→</i><span>Display and log</span><i>→</i><span>Recover when the fault clears</span></div>
+  <div class="grid">
+    <div>
+      <h3>Test evidence</h3>
+      <p style="color:var(--sub)">Each behavior gets a recorded test. Results will go here as they are captured.</p>
+      <table class="stack"><thead><tr><th>Scenario</th><th>Expected behavior</th><th>Status</th></tr></thead><tbody id="tests"></tbody></table>
+    </div>
+    <div>
+      <h3>Roadmap to the prototype</h3>
+      <p style="color:var(--sub)">December 20–30, 2026</p>
+      <div class="road" id="road"></div>
+    </div>
+  </div>
+</div></section>
+
+<style>
+#qogpu{background:var(--card)}
+.pipe{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:18px 0 26px}
+.pipe div{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:14px}
+.pipe div.me{border:2px solid var(--sky2)}
+.pipe b{display:block;font-size:16px}.pipe small{color:var(--sub);font-size:14px}
+.figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;border-top:2px solid var(--ink);padding-top:16px;margin-top:8px}
+.figs b{display:block;font-size:clamp(28px,4vw,42px);font-stretch:112%;line-height:1.1}
+.figs span{color:var(--sub);font-size:14px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,56px)}
+ul{padding-left:20px;margin:0 0 1em}li{margin-bottom:6px;max-width:68ch}
+@media(max-width:760px){.pipe,.figs{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="qogpu" class="band"><div class="wrap">
+  <h2>QOGPU: an open, auditable GPU on an FPGA</h2>
+  <p>This is my capstone, sponsored by AdaCore. Commercial GPUs are closed and go obsolete fast, which is a problem for avionics, space and defense displays that have to last for decades. Our team of four is building a fixed-function, fixed-point 3D graphics pipeline in VHDL for the Intel DE10-Lite. A RISC-V soft-core CPU drives it, and it is checked against a formally verified Ada reference renderer.</p>
+  <div class="pipe">
+    <div><b>Control layer</b><small>Ada driver on the NEORV32 RISC-V core</small></div>
+    <div class="me"><b>XBUS interface</b><small>Memory-mapped CPU↔GPU registers · my area</small></div>
+    <div class="me"><b>Gateware GPU</b><small>Vertex transform → rasterizer in VHDL · my area</small></div>
+    <div><b>Output</b><small>Framebuffer and depth buffer, VGA 640×480</small></div>
+  </div>
+  <div class="two">
+    <div>
+      <h3>My role: Gateware Engineer</h3>
+      <ul>
+        <li>I own the HDL GPU module, the VHDL pipeline stages and hardware bring-up.</li>
+        <li>I'm designing the XBUS protocol that lets the CPU submit geometry and read back the framebuffer.</li>
+        <li>I wrote the hardware functional requirements and traced each one to a customer requirement.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>How we prove it works</h3>
+      <ul>
+        <li>The Ada reference renderer is the golden model. Hardware output must match its framebuffer and depth buffer exactly.</li>
+        <li>CI runs on every commit: a strict build, 54 checks, SPARK flow analysis and a regression comparison.</li>
+        <li>The design follows IEEE 1076-2019, ISO/IEC 8652:2023, RTCA DO-333 and VESA DMT.</li>
+      </ul>
+      <p>Code: <a href="https://github.com/theorytoe/qogpu_reference">qogpu_reference</a> · <a href="https://github.com/AsagaiBarbee/qogpu_reference_SPARK">SPARK fork</a></p>
+    </div>
+  </div>
+  <div class="figs">
+    <div><b>95%</b><span>design phase complete</span></div>
+    <div><b>54/54</b><span>automated checks passing</span></div>
+    <div><b>21/21</b><span>SPARK flow checks clean</span></div>
+    <div><b>4</b><span>engineers on the team</span></div>
+  </div>
+</div></section>
+
+<style>
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(18px,3vw,36px);margin-top:12px}
+.cards article{border-top:2px solid var(--ink);padding-top:14px}
+.cards p{color:var(--sub)}
+@media(max-width:700px){.cards{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="more" class="band"><div class="wrap">
+  <h2>More work</h2>
+  <div class="cards">
+    <article><h3>TinyRenderer: a software rasterizer in C++</h3><p>I wrote a renderer from scratch with CMake that rasterizes triangles into a framebuffer and saves the result as an image. It was groundwork for the hardware rasterizer in QOGPU.</p></article>
+    <article><h3>Embedded systems and FPGA coursework</h3><p>VHDL state machines and digital logic on the Intel DE10-Standard, using GPIO, switches, LEDs, seven-segment displays and memory-mapped peripherals, all built in Quartus.</p></article>
+  </div>
+</div></section>
+
+<style>.me-photo{display:grid;grid-template-columns:minmax(0,200px) minmax(0,1fr);gap:24px;align-items:start}.me-photo img{width:100%;border-radius:14px;aspect-ratio:5/6;object-fit:cover}@media(max-width:520px){.me-photo{grid-template-columns:minmax(0,1fr)}.me-photo img{max-width:240px}}</style>
+<section id="about" class="band" style="background:var(--card)"><div class="wrap two">
+  <div class="me-photo">
+    <img src="photo.jpg" alt="Asagai Barbee" width="600" height="720">
+    <div>
+    <h2>About</h2>
+    <p>I work at the boundary between hardware and software, where a bug can be a timing problem, a bus protocol or a proof that won't close. I like systems that have to be right and can show they're right.</p>
+    <p>Before my capstone I was an IT Student Assistant at the California Department of Justice (2023–2024). There I supported application development, testing and maintenance in a secure government environment.</p>
+    </div>
+  </div>
+  <div>
+    <h3>Looking for</h3>
+    <ul><li>New-grad roles starting 2027 in embedded, firmware, FPGA, verification or software engineering</li><li>Spring or summer 2027 internships</li><li>Phoenix, California, remote, or open to relocating</li></ul>
+    <h3>Education</h3>
+    <p>B.S. Software Engineering, Grand Canyon University, expected May 2027</p>
+  </div>
+</div></section>
+
+<style>
+#contact{background:var(--sky);color:#fff}
+#contact a{font-weight:700}
+#contact p{color:#d6e6f2}
+footer{padding:18px max(5vw,16px);font-size:14px;color:var(--sub)}
+</style>
+<section id="contact" class="band"><div class="wrap">
+  <h2>Let's talk</h2>
+  <p>Email: <a href="mailto:asagaibarbee10@gmail.com">asagaibarbee10@gmail.com</a></p>
+  <p>GitHub: <a href="https://github.com/AsagaiBarbee">github.com/AsagaiBarbee</a> · LinkedIn: <a href="https://www.linkedin.com/">linkedin.com</a></p>
+</div></section>
+<footer><div class="wrap">© 2026 Asagai Barbee</div></footer>
+
+<script>
+{
+const tests=[
+ ["Normal operation","Both sensors valid, display shows healthy status"],
+ ["Primary sensor failure","Primary stops responding and the backup is selected automatically"],
+ ["Invalid reading","Out-of-range value is rejected with a message and never shown as data"],
+ ["Communication failure","Link timeout is detected and flagged on the display"],
+ ["Recovery","System returns to normal operation once the fault clears"]];
+document.getElementById('tests').innerHTML=tests.map(t=>`<tr><td><b>${t[0]}</b></td><td>${t[1]}</td><td class="pend">Pending</td></tr>`).join('');
+
+const road=[["Dec 20–21",0,2,"Hardware, wiring, repo setup"],["Dec 22–23",2,4,"Normal reads and display"],["Dec 24–25",4,6,"Validation and failover"],["Dec 26–27",6,8,"Comms link and timeout"],["Dec 28",8,9,"Recovery and Pi telemetry"],["Dec 29–30",9,11,"Record tests and demo video"]];
+document.getElementById('road').innerHTML=road.map(r=>`<div class="r"><b>${r[0]}</b><div class="bar"><div style="left:${r[1]/11*100}%;width:${(r[2]-r[1])/11*100}%;min-width:fit-content" title="${r[3]}">${r[3]}</div></div></div>`).join('');
+
+const $=id=>document.getElementById(id);
+const S={fA:false,iA:false,cL:false,lastA:0,lastB:0,lastLink:0,src:'A',state:'',linkOk:true};
+const TO=1500,MIN=-40,MAX=85;
+let base=22.4;
+const log=(m,c='')=>{const t=new Date().toLocaleTimeString([], {hour12:false});const d=document.createElement('div');if(c)d.className=c;d.textContent=`${t}  ${m}`;$('log').prepend(d);while($('log').children.length>40)$('log').lastChild.remove()};
+const setS=(el,txt,c)=>{el.textContent=txt;el.className='s '+c};
+let lastRejectLog=0;
+function tick(){
+  const now=Date.now();
+  base+= (Math.random()-.5)*.15;
+  let a=null,b=base+(Math.random()-.5)*.3;
+  if(!S.fA){a=S.iA?999.9:base+(Math.random()-.5)*.3;S.lastA=now}
+  S.lastB=now;
+  if(!S.cL)S.lastLink=now;
+  const aStale=now-S.lastA>TO, aInvalid=a!==null&&(a<MIN||a>MAX);
+  const aOk=!aStale&&!aInvalid&&a!==null;
+  const linkOk=now-S.lastLink<=TO;
+  $('vA').textContent=a===null?'--':(aInvalid?'ERR':a.toFixed(1)+'°');
+  if(aStale)setS($('sA'),'TIMEOUT','bad');else if(aInvalid)setS($('sA'),'REJECTED','bad');else setS($('sA'),'OK','ok');
+  $('vB').textContent=b.toFixed(1)+'°';
+  const src=aOk?'A':'B';
+  setS($('sB'),src==='B'?'ACTIVE':'STANDBY','ok');
+  if(src!==S.src){log(src==='B'?'Primary unhealthy, switching to backup sensor B':'Primary healthy again, switching back to sensor A',src==='B'?'w':'g');S.src=src}
+  if(aInvalid&&now-lastRejectLog>2000){log(`Rejected reading 999.9 from sensor A (valid range ${MIN} to ${MAX})`,'e');lastRejectLog=now}
+  $('chA').classList.toggle('act',src==='A');$('chB').classList.toggle('act',src==='B');
+  $('src').textContent='sensor '+src;
+  $('vO').textContent=linkOk?(src==='A'?a:b).toFixed(1)+'°':'--';
+  if(linkOk!==S.linkOk){log(linkOk?'Link restored, telemetry resumed':`No telemetry from the link for ${TO} ms, timeout detected`,linkOk?'g':'e');S.linkOk=linkOk}
+  setS($('sL'),linkOk?'Link to Pi: OK':'Link to Pi: TIMEOUT',linkOk?'ok':'bad');
+  const st=!linkOk?'COMMS FAULT':(src==='B'?'DEGRADED':'NORMAL');
+  if(st!==S.state){$('state').textContent=st;$('state').className='state'+(st==='NORMAL'?'':st==='DEGRADED'?' deg':' fail');if(S.state)log('System state: '+st,st==='NORMAL'?'g':'w');S.state=st}
+}
+const tog=(id,msg)=>{S[id]=!S[id];$(id).setAttribute('aria-pressed',S[id]);log((S[id]?'Injected: ':'Cleared: ')+msg,S[id]?'w':'g')};
+$('fA').addEventListener('click',()=>tog('fA','sensor A stopped responding'));
+$('iA').addEventListener('click',()=>tog('iA','sensor A sending out-of-range values'));
+$('cL').addEventListener('click',()=>tog('cL','comms link cut'));
+$('rec').addEventListener('click',()=>{for(const k of['fA','iA','cL']){S[k]=false;$(k).setAttribute('aria-pressed','false')}log('Recovery requested: all faults cleared','g')});
+log('System started, both sensors healthy','g');
+tick();setInterval(tick,400);
+}
+</script>
+</body>
+</html>
