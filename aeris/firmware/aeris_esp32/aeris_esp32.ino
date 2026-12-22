@@ -1,4 +1,4 @@
-// AERIS: fault-tolerant sensor node (ESP32 + 3x BME280 + SSD1306)
+// AERIS: fault-tolerant sensor node (ESP32 + 3x BMP280 + 1.54" ST7789 TFT)
 //
 // - A FreeRTOS sampler task reads three BME280 sensors at 50 Hz and feeds
 //   the fault manager (range, timeout, slew, stuck-at, 2-of-3 voting,
@@ -8,17 +8,20 @@
 // - Telemetry goes to the Raspberry Pi 5 over UART at 10 Hz as ASCII frames
 //   protected by CRC-16. The Pi sends commands back, also CRC-protected.
 //
-// Libraries (Arduino Library Manager): Adafruit BME280, Adafruit SSD1306,
-// Adafruit GFX. Board: "ESP32 Dev Module" (Arduino-ESP32 core 2.x or 3.x).
+// Libraries (Arduino Library Manager): Adafruit BMP280, Adafruit ST7735 and
+// ST7789, Adafruit GFX. Board: "ESP32 Dev Module" (Arduino-ESP32 core 2.x or 3.x).
+// BMP280 and BME280 boards both work (BME280 humidity is simply unused).
 //
 // Wiring (see aeris/README.md for the full table):
-//   I2C bus 0  SDA 21 / SCL 22 : sensor B (0x76), sensor C (0x77), OLED (0x3C)
+//   I2C bus 0  SDA 21 / SCL 22 : sensor B (0x76), sensor C (0x77)
 //   I2C bus 1  SDA 25 / SCL 26 : sensor A (0x76), powered from Pi GPIO23
+//   TFT (SPI)  SCL 18, SDA 23, CS 5, DC 4, RES 27, BLK 3V3
 //   UART2      TX 17 -> Pi GPIO15 (RXD), RX 16 <- Pi GPIO14 (TXD), GND-GND
 
-#include <Adafruit_BME280.h>
+#include <Adafruit_BMP280.h>
 #include <Adafruit_GFX.h>
-#include <Adafruit_SSD1306.h>
+#include <Adafruit_ST7789.h>
+#include <SPI.h>
 #include <Wire.h>
 #include <esp_system.h>
 #include <esp_task_wdt.h>
@@ -32,6 +35,7 @@ using namespace aeris;
 constexpr int kSda0 = 21, kScl0 = 22;
 constexpr int kSda1 = 25, kScl1 = 26;
 constexpr int kUartRx = 16, kUartTx = 17;
+constexpr int kTftCs = 5, kTftDc = 4, kTftRst = 27;  // SPI: SCK 18, MOSI 23
 constexpr uint32_t kBaud = 115200;
 constexpr uint32_t kSamplePeriodMs = 20;     // 50 Hz
 constexpr uint32_t kTelemetryPeriodMs = 100; // 10 Hz
@@ -49,18 +53,17 @@ struct Channel {
   TwoWire* bus;
   int busIndex;
   uint8_t addr;
-  Adafruit_BME280 dev;
+  Adafruit_BMP280 dev;
   volatile bool ready;
 };
 
 Channel chans[kSensors] = {
-    {"A", &bus1, 1, 0x76, Adafruit_BME280(), false},
-    {"B", &bus0, 0, 0x76, Adafruit_BME280(), false},
-    {"C", &bus0, 0, 0x77, Adafruit_BME280(), false},
+    {"A", &bus1, 1, 0x76, Adafruit_BMP280(&bus1), false},
+    {"B", &bus0, 0, 0x76, Adafruit_BMP280(&bus0), false},
+    {"C", &bus0, 0, 0x77, Adafruit_BMP280(&bus0), false},
 };
 
-Adafruit_SSD1306 oled(128, 64, &bus0, -1);
-bool oledOk = false;
+Adafruit_ST7789 tft(kTftCs, kTftDc, kTftRst);
 
 // ---------- shared state (protected by dataMutex) ----------
 FaultManager fm;
@@ -88,17 +91,35 @@ static bool present(Channel& c) {
   return c.bus->endTransmission() == 0;
 }
 
+// ctrl_meas (0xF4) mode bits are 0b11 only while we have it in normal mode.
+// After a power cycle the chip wakes in sleep mode with stale data registers,
+// so this is how a reset is detected (the BMP280 driver does not flag it).
+static bool inNormalMode(Channel& c) {
+  c.bus->beginTransmission(c.addr);
+  c.bus->write(0xF4);
+  if (c.bus->endTransmission(false) != 0) return false;
+  if (c.bus->requestFrom(c.addr, (uint8_t)1) != 1) return false;
+  return (c.bus->read() & 0x03) == 0x03;
+}
+
+// Genuine BMP280 = 0x58, engineering samples 0x56/0x57, BME280 = 0x60.
+static bool beginAnyChip(Channel& c) {
+  const uint8_t ids[] = {0x58, 0x60, 0x57, 0x56};
+  for (uint8_t id : ids) {
+    if (c.dev.begin(c.addr, id)) return true;
+  }
+  return false;
+}
+
 static Sample readChannel(Channel& c) {
   Sample s{false, NAN, NAN};
   if (!c.ready) return s;  // re-init happens in reinitTask, never here
   if (xSemaphoreTake(busMutex[c.busIndex], 0) != pdTRUE) return s;
-  if (!present(c)) {
-    c.ready = false;
+  if (!present(c) || !inNormalMode(c)) {
+    c.ready = false;  // unplugged, unpowered, or power-cycled -> re-initialise
   } else {
     float t = c.dev.readTemperature();
     float p = c.dev.readPressure();
-    // After a power cycle the BME280 wakes in sleep mode and reports its
-    // reset value, which the driver returns as NaN -> re-initialise.
     if (isnan(t) || isnan(p)) {
       c.ready = false;
     } else {
@@ -177,19 +198,18 @@ static void samplerTask(void*) {
 }
 
 // Low-priority task: (re)initialises sensors after boot or a power cut.
-// The driver's begin() blocks ~110 ms, so it must never run in the sampler.
+// The driver's begin() blocks briefly, so it must never run in the sampler.
 static void reinitTask(void*) {
   for (;;) {
     for (auto& c : chans) {
       if (c.ready) continue;
       xSemaphoreTake(busMutex[c.busIndex], portMAX_DELAY);
-      if (present(c) && c.dev.begin(c.addr, c.bus)) {
-        c.dev.setSampling(Adafruit_BME280::MODE_NORMAL,
-                          Adafruit_BME280::SAMPLING_X1,    // temperature
-                          Adafruit_BME280::SAMPLING_X1,    // pressure
-                          Adafruit_BME280::SAMPLING_NONE,  // humidity
-                          Adafruit_BME280::FILTER_OFF,     // keep raw noise for stuck-at
-                          Adafruit_BME280::STANDBY_MS_0_5);
+      if (present(c) && beginAnyChip(c)) {
+        c.dev.setSampling(Adafruit_BMP280::MODE_NORMAL,
+                          Adafruit_BMP280::SAMPLING_X1,  // temperature
+                          Adafruit_BMP280::SAMPLING_X1,  // pressure
+                          Adafruit_BMP280::FILTER_OFF,   // keep raw noise for stuck-at
+                          Adafruit_BMP280::STANDBY_MS_1);
         c.ready = true;
       }
       xSemaphoreGive(busMutex[c.busIndex]);
@@ -317,9 +337,17 @@ static void pollUart() {
   }
 }
 
-// ---------- display ----------
+// ---------- display (1.54" ST7789, 240x240, SPI) ----------
+// Text is drawn with a background colour so it overwrites in place (no flicker).
+static uint16_t stateColor(SysState s) {
+  switch (s) {
+    case SysState::Nominal: return ST77XX_GREEN;
+    case SysState::Degraded: return ST77XX_YELLOW;
+    default: return ST77XX_RED;
+  }
+}
+
 static void drawDisplay() {
-  if (!oledOk) return;
   Output o;
   SensorStatus st[kSensors];
   float raw[kSensors];
@@ -328,23 +356,45 @@ static void drawDisplay() {
   for (int i = 0; i < kSensors; i++) { st[i] = gStat[i]; raw[i] = gRaw[i]; }
   xSemaphoreGive(dataMutex);
   bool piOk = millis() - gLastPingMs < kPiLinkTimeoutMs;
+  char line[32];
 
-  if (xSemaphoreTake(busMutex[0], pdMS_TO_TICKS(10)) != pdTRUE) return;
-  oled.clearDisplay();
-  oled.setTextSize(1);
-  oled.setTextColor(SSD1306_WHITE);
-  oled.setCursor(0, 0);
-  oled.printf("AERIS  %s\n", stateName(o.state));
+  // State banner
+  uint16_t sc = stateColor(o.state);
+  tft.fillRect(0, 0, 240, 40, sc);
+  tft.setTextSize(3);
+  tft.setTextColor(ST77XX_BLACK, sc);
+  tft.setCursor(8, 9);
+  tft.print("AERIS ");
+  tft.print(stateName(o.state));
+
+  // One row per sensor: name, value, health, voting marker
+  tft.setTextSize(2);
   for (int i = 0; i < kSensors; i++) {
-    if (isnan(raw[i])) oled.printf("%s  ----   %-8s%s\n", chans[i].name, healthName(st[i].health), st[i].inVote ? "*" : "");
-    else oled.printf("%s %6.2f  %-8s%s\n", chans[i].name, raw[i], healthName(st[i].health), st[i].inVote ? "*" : "");
+    uint16_t c = st[i].inVote ? ST77XX_GREEN : (st[i].health == Health::Ok ? ST77XX_YELLOW : ST77XX_RED);
+    tft.setTextColor(c, ST77XX_BLACK);
+    tft.setCursor(8, 52 + i * 26);
+    if (isnan(raw[i])) snprintf(line, sizeof(line), "%s  ----  %-8s", chans[i].name, healthName(st[i].health));
+    else snprintf(line, sizeof(line), "%s %6.2f %-8s", chans[i].name, raw[i], st[i].inVote ? "VOTING" : healthName(st[i].health));
+    tft.print(line);
   }
-  if (o.valid) oled.printf("OUT %6.2f C  FO:%u\n", o.value, (unsigned)o.failovers);
-  else oled.printf("OUT  INVALID  FO:%u\n", (unsigned)o.failovers);
-  oled.printf("LAT %ums\n", (unsigned)o.lastLatencyMs);
-  oled.printf("PI LINK %s\n", piOk ? "OK" : "LOST");
-  oled.display();
-  xSemaphoreGive(busMutex[0]);
+
+  // Voted output
+  tft.setTextSize(3);
+  tft.setTextColor(ST77XX_WHITE, ST77XX_BLACK);
+  tft.setCursor(8, 140);
+  if (o.valid) snprintf(line, sizeof(line), "%6.2f C ", o.value);
+  else snprintf(line, sizeof(line), "INVALID  ");
+  tft.print(line);
+
+  // Metrics
+  tft.setTextSize(2);
+  tft.setTextColor(ST77XX_CYAN, ST77XX_BLACK);
+  tft.setCursor(8, 180);
+  snprintf(line, sizeof(line), "FO %-3u LAT %4ums", (unsigned)o.failovers, (unsigned)o.lastLatencyMs);
+  tft.print(line);
+  tft.setTextColor(piOk ? ST77XX_GREEN : ST77XX_RED, ST77XX_BLACK);
+  tft.setCursor(8, 208);
+  tft.print(piOk ? "PI LINK OK    " : "PI LINK LOST  ");
 }
 
 void setup() {
@@ -356,7 +406,9 @@ void setup() {
   busMutex[1] = xSemaphoreCreateMutex();
   dataMutex = xSemaphoreCreateMutex();
 
-  oledOk = oled.begin(SSD1306_SWITCHCAPVCC, 0x3C);
+  tft.init(240, 240);
+  tft.setRotation(0);  // change to 1-3 if the screen is mounted sideways
+  tft.fillScreen(ST77XX_BLACK);
 
   // Tell the Pi why we booted (a TASK_WDT reason proves watchdog recovery).
   sendFrame(String("BOOT,") + resetReasonName(esp_reset_reason()));
