@@ -1,6 +1,6 @@
 # AERIS: fault-tolerant sensor node
 
-AERIS keeps a measurement trustworthy when its own sensors, wiring or firmware fail. Three BME280 sensors are cross-checked by an ESP32 running FreeRTOS. Every fault is detected, isolated and recovered from automatically. A Raspberry Pi 5 logs CRC-protected telemetry, injects faults (including a real power cut) and produces the test evidence.
+AERIS keeps a measurement trustworthy when its own sensors, wiring or firmware fail. Three BMP280 temperature/pressure sensors are cross-checked by an ESP32 running FreeRTOS. Every fault is detected, isolated and recovered from automatically. A Raspberry Pi 5 logs CRC-protected telemetry, injects faults (including a real power cut) and produces the test evidence.
 
 **Status:** firmware, ground station and test suite are written. The logic passes 10 host unit-test groups and a 10/10 end-to-end run against a simulated ESP32. Hardware bring-up is in progress, with the prototype target of December 30, 2026.
 
@@ -31,10 +31,10 @@ sim/                    host ESP32 simulator + end-to-end run (no hardware neede
 
 ## Parts
 
-- ESP32 dev board, Raspberry Pi 5 (you have these)
-- 3× BME280 breakout (genuine BME280, not BMP280; a 3.3 V-only board is best for sensor A)
-- 1× 0.96" SSD1306 I²C OLED (128×64)
-- Breadboard and jumper wires
+- ESP32 dev board (WROOM module), Raspberry Pi 5
+- 3× BMP280 breakout, 3.3 V boards without a regulator (GY-BMP280). BME280 boards also work.
+- 1× 1.54" ST7789 SPI colour TFT, 240×240
+- Breadboard and jumper wires (female-to-female for the Pi header)
 
 ## Wiring
 
@@ -43,21 +43,24 @@ sim/                    host ESP32 simulator + end-to-end run (no hardware neede
 | Sensor A VCC | Pi GPIO23 (pin 16) | Pi switches A's power for the hardware fault test |
 | Sensor A GND | ESP32 GND | |
 | Sensor A SDA / SCL | ESP32 GPIO25 / GPIO26 | A has its own I²C bus, so cutting its power can't hang B and C |
-| Sensor A SDO | GND | address 0x76 |
+| Sensor A SDO / CSB | GND / 3V3 | address 0x76; CSB high selects I²C mode |
 | Sensor B VCC / GND | ESP32 3V3 / GND | |
-| Sensor B SDA / SCL | ESP32 GPIO21 / GPIO22 | SDO → GND (0x76) |
+| Sensor B SDA / SCL | ESP32 GPIO21 / GPIO22 | SDO → GND (0x76), CSB → 3V3 |
 | Sensor C VCC / GND | ESP32 3V3 / GND | |
-| Sensor C SDA / SCL | ESP32 GPIO21 / GPIO22 | SDO → 3V3 (0x77) |
-| OLED VCC / GND / SDA / SCL | 3V3 / GND / GPIO21 / GPIO22 | address 0x3C |
+| Sensor C SDA / SCL | ESP32 GPIO21 / GPIO22 | SDO → 3V3 (0x77), CSB → 3V3 |
+| TFT VCC / GND | ESP32 3V3 / GND | |
+| TFT SCL / SDA | ESP32 GPIO18 / GPIO23 | SPI clock / data (labelled SCL/SDA on the board, but it is SPI) |
+| TFT CS / DC / RES | ESP32 GPIO5 / GPIO4 / GPIO27 | |
+| TFT BLK | 3V3 | backlight always on |
 | ESP32 GPIO17 (TX2) | Pi GPIO15 RXD (pin 10) | |
 | ESP32 GPIO16 (RX2) | Pi GPIO14 TXD (pin 8) | |
 | ESP32 GND | Pi GND (pin 6) | **common ground is required** |
 
-If sensor A's board only has a VIN pin with an on-board regulator, a Pi GPIO may not power it reliably. In that case, power it from 3V3 through a small P-channel MOSFET whose gate is driven by GPIO23.
+The GY-BMP280 boards are 3.3 V-only, so the Pi GPIO can power sensor A directly. If you use a board with a VIN regulator instead, switch its power through a small P-channel MOSFET driven by GPIO23.
 
 ## Build and run
 
-**ESP32:** in the Arduino IDE, install the ESP32 board package and the libraries *Adafruit BME280*, *Adafruit SSD1306* and *Adafruit GFX*. Open `firmware/aeris_esp32/aeris_esp32.ino`, select "ESP32 Dev Module" and upload.
+**ESP32:** in the Arduino IDE, install the ESP32 board package and the libraries *Adafruit BMP280*, *Adafruit ST7735 and ST7789* and *Adafruit GFX*. Open `firmware/aeris_esp32/aeris_esp32.ino`, select "ESP32 Dev Module" and upload.
 
 **Pi 5:**
 ```bash

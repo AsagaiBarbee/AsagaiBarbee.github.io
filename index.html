@@ -138,9 +138,9 @@ th{font-size:14px;color:var(--sub);font-weight:600}
   <h2>AERIS: a sensor system that survives its own failures</h2>
   <p>Aircraft and spacecraft can't trust a single sensor, so AERIS doesn't either. Three sensors are cross-checked 50 times a second on an ESP32 running FreeRTOS. Every fault is detected, isolated and recovered from automatically, and each failover is timed. A Raspberry Pi 5 logs CRC-protected telemetry, injects faults, including a real power cut, and turns every test into recorded evidence.</p>
   <div class="arch">
-    <div class="box"><b>3× BME280</b><small>Sensor A on its own I²C bus; B and C share the second</small></div>
+    <div class="box"><b>3× BMP280</b><small>Sensor A on its own I²C bus; B and C share the second</small></div>
     <i>I²C →</i>
-    <div class="box core"><b>ESP32 · FreeRTOS</b><small>50 Hz sampler task, fault manager, 2-of-3 voter, OLED status, 2 s hardware watchdog</small></div>
+    <div class="box core"><b>ESP32 · FreeRTOS</b><small>50 Hz sampler task, fault manager, 2-of-3 voter, colour TFT status, 2 s hardware watchdog</small></div>
     <i>UART + CRC-16 ⇄</i>
     <div class="box"><b>Raspberry Pi 5</b><small>Telemetry logger, link monitor, fault injector, automated test runner. GPIO23 cuts sensor A's power.</small></div>
   </div>
@@ -262,7 +262,7 @@ document.getElementById('fdir').innerHTML=fdir.map(r=>`<tr><td><b>${r[0]}</b></t
 const tests=[["Normal operation","Pass · 9.8 Hz telemetry"],["Primary sensor power cut","Pass · 202 ms detect"],["Invalid reading rejected","Pass · 0 ms"],["Spike (slew rate)","Pass · 0 ms"],["Frozen sensor (stuck-at)","Pass · 988 ms"],["Drift (2-of-3 voter)","Pass · isolated"],["No chattering on recovery","Pass · 1 exclusion, 0 flaps"],["Corrupted frames (CRC-16)","Pass · 5 of 5 rejected"],["Comms timeout","Pass · 504 ms detect"],["Firmware hang (watchdog)","Pass · TASK_WDT reset"]];
 document.getElementById('tests').innerHTML=tests.map(t=>`<tr><td><b>${t[0]}</b></td><td class="pass">${t[1]}</td><td class="pend">Pending</td></tr>`).join('');
 
-const road=[["Dec 21",1,"Firmware, Pi test runner, unit tests and simulator written; all tests pass in simulation"],["Dec 22–23",0,"Parts arrive. Wire sensors, OLED and UART; flash ESP32; all three sensors reading"],["Dec 24–25",0,"Pi UART and GPIO power cut working; aeris.py log shows live CRC-checked telemetry"],["Dec 26–27",0,"Run the full hardware test suite; tune limits if real noise needs it"],["Dec 28",0,"Clean rerun of all 10 tests; save results, photos and the OLED during each fault"],["Dec 29–30",0,"Record a 2-minute demo video; put hardware numbers on this page"]];
+const road=[["Dec 21",1,"Firmware, Pi test runner, unit tests and simulator written; all tests pass in simulation"],["Dec 23",0,"Sensors arrive. Wire sensors, TFT and UART; flash ESP32; all three sensors reading"],["Dec 24–25",0,"Pi UART and GPIO power cut working; aeris.py log shows live CRC-checked telemetry"],["Dec 26–27",0,"Run the full hardware test suite; tune limits if real noise needs it"],["Dec 28",0,"Clean rerun of all 10 tests; save results, photos of the screen during each fault"],["Dec 29–30",0,"Record a 2-minute demo video; put hardware numbers on this page"]];
 document.getElementById('road').innerHTML=road.map(r=>`<div class="r"><b>${r[0]}</b><div class="${r[1]?'done':''}">${r[1]?'Done: ':''}${r[2]}</div></div>`).join('');
 
 /* ---- Fault manager: same rules as aeris/firmware/aeris_esp32/fault_manager.cpp ---- */
