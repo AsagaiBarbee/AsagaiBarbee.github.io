@@ -459,6 +459,8 @@ void setup() {
   tft.setCursor(20, 110);
   tft.print("AERIS starting...");
   Serial.println("AERIS: display initialised");
+  delay(800);
+  tft.fillScreen(ST77XX_BLACK);  // clear the splash before the status screen
 
   // Tell the Pi why we booted (a TASK_WDT reason proves watchdog recovery).
   sendFrame(String("BOOT,") + resetReasonName(esp_reset_reason()));
