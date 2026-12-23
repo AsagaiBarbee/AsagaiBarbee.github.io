@@ -430,6 +430,7 @@ void setup() {
   bus0.begin(kSda0, kScl0, 400000);
   bus1.begin(kSda1, kScl1, 400000);
   bus1.setTimeOut(kBus1TimeoutMs);
+  bus0.setTimeOut(kBus1TimeoutMs);  // a jammed bus must not stall the display
   // Sensor A's board has its own pull-ups on its switched supply. The ESP32's
   // internal pull-ups would otherwise back-power an unpowered sensor A through
   // its ESD diodes and keep it half-alive during the power-cut test.
@@ -449,6 +450,15 @@ void setup() {
   tft.init(240, 240, SPI_MODE3);
   tft.setRotation(0);  // change to 1-3 if the screen is mounted sideways
   tft.fillScreen(ST77XX_BLACK);
+  // Boot splash: if this shows but the status screen never follows, the
+  // display is fine and the main loop is stuck; if it never shows, check the
+  // screen's wiring.
+  tft.setTextWrap(false);
+  tft.setTextSize(2);
+  tft.setTextColor(ST77XX_WHITE, ST77XX_BLACK);
+  tft.setCursor(20, 110);
+  tft.print("AERIS starting...");
+  Serial.println("AERIS: display initialised");
 
   // Tell the Pi why we booted (a TASK_WDT reason proves watchdog recovery).
   sendFrame(String("BOOT,") + resetReasonName(esp_reset_reason()));
