@@ -367,10 +367,11 @@ static void drawDisplay() {
 
   // State banner
   uint16_t sc = stateColor(o.state);
+  tft.setTextWrap(false);  // never spill onto the sensor rows
   tft.fillRect(0, 0, 240, 40, sc);
-  tft.setTextSize(3);
+  tft.setTextSize(2);       // "AERIS DEGRADED" is 14 chars = 168 px, fits 240
   tft.setTextColor(ST77XX_BLACK, sc);
-  tft.setCursor(8, 9);
+  tft.setCursor(8, 13);
   tft.print("AERIS ");
   tft.print(stateName(o.state));
 
