@@ -440,7 +440,12 @@ void setup() {
   busMutex[1] = xSemaphoreCreateMutex();
   dataMutex = xSemaphoreCreateMutex();
 
-  tft.init(240, 240, SPI_MODE3);  // this module needs SPI mode 3 (found with tft_test)
+  // This module needs SPI mode 3 (found with tft_test), and it can ignore the
+  // first init straight after a cold power-up, so wait and initialise twice.
+  delay(150);
+  tft.init(240, 240, SPI_MODE3);
+  delay(50);
+  tft.init(240, 240, SPI_MODE3);
   tft.setRotation(0);  // change to 1-3 if the screen is mounted sideways
   tft.fillScreen(ST77XX_BLACK);
 
