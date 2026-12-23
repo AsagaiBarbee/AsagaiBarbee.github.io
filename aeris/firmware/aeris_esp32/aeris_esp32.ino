@@ -1,6 +1,6 @@
 // AERIS: fault-tolerant sensor node (ESP32 + 3x BMP280 + 1.54" ST7789 TFT)
 //
-// - A FreeRTOS sampler task reads three BME280 sensors at 50 Hz and feeds
+// - A FreeRTOS sampler task reads three BMP280 sensors at 50 Hz and feeds
 //   the fault manager (range, timeout, slew, stuck-at, 2-of-3 voting,
 //   recovery hysteresis, failover latency).
 // - The sampler is guarded by the ESP32 task watchdog (2 s). If it hangs,
