@@ -16,6 +16,7 @@ AERIS keeps a measurement trustworthy when its own sensors, wiring or firmware f
 | Recovery hysteresis | Chattering between sensors | 10 consecutive clean samples before rejoining |
 | CRC-16 | Corrupted telemetry or commands | CRC-16/CCITT on every UART frame |
 | Link timeout | Dead communication link | Pi: no frame for 500 ms; ESP32: no ping for 1 s |
+| Back-power guard | Unpowered sensor A kept half-alive through I²C pins | ESP32 internal pull-ups off on sensor A's bus; 10 ms bus timeout |
 | Watchdog | Firmware hang | ESP32 task watchdog (2 s) resets the chip and reports `TASK_WDT` |
 
 Failover latency (fault onset → exclusion) is measured on the ESP32 and end to end on the Pi.
@@ -55,6 +56,7 @@ sim/                    host ESP32 simulator + end-to-end run (no hardware neede
 | ESP32 GPIO17 (TX2) | Pi GPIO15 RXD (pin 10) | |
 | ESP32 GPIO16 (RX2) | Pi GPIO14 TXD (pin 8) | |
 | ESP32 GND | Pi GND (pin 6) | **common ground is required** |
+| ESP32 GPIO19 (fault line) | Pi GPIO24 (pin 18) | HIGH while sensor A is isolated; the Pi times power cut → isolation on its own clock |
 
 The GY-BMP280 boards are 3.3 V-only, so the Pi GPIO can power sensor A directly. If you use a board with a VIN regulator instead, switch its power through a small P-channel MOSFET driven by GPIO23.
 

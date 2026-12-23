@@ -17,12 +17,15 @@
 //   I2C bus 1  SDA 25 / SCL 26 : sensor A (0x76), powered from Pi GPIO23
 //   TFT (SPI)  SCL 18, SDA 23, CS 5, DC 4, RES 27, BLK 3V3
 //   UART2      TX 17 -> Pi GPIO15 (RXD), RX 16 <- Pi GPIO14 (TXD), GND-GND
+//   Fault line GPIO19 -> Pi GPIO24: HIGH while sensor A is out of the vote,
+//              so the Pi can time power-cut -> isolation with its own clock
 
 #include <Adafruit_BMP280.h>
 #include <Adafruit_GFX.h>
 #include <Adafruit_ST7789.h>
 #include <SPI.h>
 #include <Wire.h>
+#include <driver/gpio.h>
 #include <esp_system.h>
 #include <esp_task_wdt.h>
 
@@ -36,6 +39,8 @@ constexpr int kSda0 = 21, kScl0 = 22;
 constexpr int kSda1 = 25, kScl1 = 26;
 constexpr int kUartRx = 16, kUartTx = 17;
 constexpr int kTftCs = 5, kTftDc = 4, kTftRst = 27;  // SPI: SCK 18, MOSI 23
+constexpr int kFaultLinePin = 19;
+constexpr uint16_t kBus1TimeoutMs = 10;  // a dead sensor A must not stall anything
 constexpr uint32_t kBaud = 115200;
 constexpr uint32_t kSamplePeriodMs = 20;     // 50 Hz
 constexpr uint32_t kTelemetryPeriodMs = 100; // 10 Hz
@@ -190,7 +195,9 @@ static void samplerTask(void*) {
     }
     gOut = fm.update(now, s);
     for (int i = 0; i < kSensors; i++) gStat[i] = fm.status(i);
+    bool aOut = !(gOut.voteMask & 1);
     xSemaphoreGive(dataMutex);
+    digitalWrite(kFaultLinePin, aOut ? HIGH : LOW);
 
     esp_task_wdt_reset();
     vTaskDelayUntil(&last, pdMS_TO_TICKS(kSamplePeriodMs));
@@ -397,11 +404,38 @@ static void drawDisplay() {
   tft.print(piOk ? "PI LINK OK    " : "PI LINK LOST  ");
 }
 
+// Plain-text status on the USB serial port (Arduino Serial Monitor, 115200).
+static void printDebug() {
+  Output o;
+  SensorStatus st[kSensors];
+  float raw[kSensors];
+  xSemaphoreTake(dataMutex, portMAX_DELAY);
+  o = gOut;
+  for (int i = 0; i < kSensors; i++) { st[i] = gStat[i]; raw[i] = gRaw[i]; }
+  xSemaphoreGive(dataMutex);
+  Serial.printf("[%lus] %s out=%s", (unsigned long)(millis() / 1000), stateName(o.state),
+                o.valid ? String(o.value, 2).c_str() : "INVALID");
+  for (int i = 0; i < kSensors; i++) {
+    Serial.printf("  %s:%s %s%s", chans[i].name, isnan(raw[i]) ? "----" : String(raw[i], 2).c_str(),
+                  healthName(st[i].health), st[i].inVote ? "*" : "");
+  }
+  Serial.printf("  failovers=%u lat=%ums pi=%s\n", (unsigned)o.failovers, (unsigned)o.lastLatencyMs,
+                millis() - gLastPingMs < kPiLinkTimeoutMs ? "OK" : "LOST");
+}
+
 void setup() {
   Serial.begin(115200);
   Serial2.begin(kBaud, SERIAL_8N1, kUartRx, kUartTx);
   bus0.begin(kSda0, kScl0, 400000);
   bus1.begin(kSda1, kScl1, 400000);
+  bus1.setTimeOut(kBus1TimeoutMs);
+  // Sensor A's board has its own pull-ups on its switched supply. The ESP32's
+  // internal pull-ups would otherwise back-power an unpowered sensor A through
+  // its ESD diodes and keep it half-alive during the power-cut test.
+  gpio_pullup_dis((gpio_num_t)kSda1);
+  gpio_pullup_dis((gpio_num_t)kScl1);
+  pinMode(kFaultLinePin, OUTPUT);
+  digitalWrite(kFaultLinePin, HIGH);  // sensor A starts outside the vote
   busMutex[0] = xSemaphoreCreateMutex();
   busMutex[1] = xSemaphoreCreateMutex();
   dataMutex = xSemaphoreCreateMutex();
@@ -412,6 +446,7 @@ void setup() {
 
   // Tell the Pi why we booted (a TASK_WDT reason proves watchdog recovery).
   sendFrame(String("BOOT,") + resetReasonName(esp_reset_reason()));
+  Serial.printf("AERIS boot: reset reason %s\n", resetReasonName(esp_reset_reason()));
 
   xTaskCreatePinnedToCore(samplerTask, "sampler", 4096, nullptr, 3, nullptr, 1);
   xTaskCreatePinnedToCore(reinitTask, "reinit", 4096, nullptr, 1, nullptr, 0);
@@ -428,6 +463,11 @@ void loop() {
   if ((int32_t)(now - nextDraw) >= 0) {
     nextDraw = now + kDisplayPeriodMs;
     drawDisplay();
+  }
+  static uint32_t nextDebug = 0;
+  if ((int32_t)(now - nextDebug) >= 0) {  // 1 Hz human-readable status on USB
+    nextDebug = now + 1000;
+    printDebug();
   }
   delay(2);
 }

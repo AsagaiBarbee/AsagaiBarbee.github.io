@@ -28,13 +28,14 @@ from datetime import datetime
 import serial
 
 try:
-    from gpiozero import OutputDevice
+    from gpiozero import DigitalInputDevice, OutputDevice
 except Exception:  # not on a Pi: power-cut test is skipped
-    OutputDevice = None
+    DigitalInputDevice = OutputDevice = None
 
 PORT = "/dev/ttyAMA0"
 BAUD = 115200
 POWER_PIN = 23          # BCM numbering, physical pin 16 -> sensor A VCC
+FAULT_LINE_PIN = 24     # BCM, physical pin 18 <- ESP32 GPIO19 (HIGH = A isolated)
 LINK_TIMEOUT_S = 0.5    # telemetry is 10 Hz, so 5 missed frames = link lost
 PING_PERIOD_S = 0.2
 
@@ -257,9 +258,22 @@ def t_normal(link, power):
 def t_power_cut(link, power):
     if power is None:
         return {"passed": False, "notes": "skipped: gpiozero not available"}
+    # Independent timing: the ESP32 raises its fault line the moment sensor A
+    # leaves the vote; the Pi timestamps that edge against its own power cut.
+    edge = {}
+    line = None
+    if DigitalInputDevice is not None:
+        try:
+            line = DigitalInputDevice(FAULT_LINE_PIN, pull_up=False)
+            line.when_activated = lambda: edge.setdefault("t", time.monotonic())
+        except Exception:
+            line = None
     t0 = time.monotonic()
     power.off()
     fr = link.wait_for(lambda f: not in_vote(f, 0), 3.0)
+    hw_ms = round((edge["t"] - t0) * 1000) if "t" in edge else None
+    if line is not None:
+        line.close()
     if not fr:
         power.on()
         return {"passed": False, "notes": "sensor A never excluded"}
@@ -273,9 +287,12 @@ def t_power_cut(link, power):
     return {
         "passed": ok and back is not None,
         "device_latency_ms": fr["latency_ms"],
-        "end_to_end_ms": round((fr["pi_time"] - t0) * 1000),
+        "end_to_end_ms": hw_ms if hw_ms is not None else round((fr["pi_time"] - t0) * 1000),
         "rejoin_s": round(back["pi_time"] - t_on, 2) if back else None,
-        "notes": f"real power cut via GPIO{POWER_PIN}; output gap={gap}; state={fr['state']}",
+        "notes": f"real power cut via GPIO{POWER_PIN}; "
+                 + (f"isolation timed on fault line GPIO{FAULT_LINE_PIN}: {hw_ms} ms; " if hw_ms is not None
+                    else "fault line not wired, end-to-end timed from telemetry; ")
+                 + f"output gap={gap}; state={fr['state']}",
     }
 
 
