@@ -13,8 +13,10 @@
 // BMP280 and BME280 boards both work (BME280 humidity is simply unused).
 //
 // Wiring (see aeris/README.md for the full table):
-//   I2C bus 0  SDA 21 / SCL 22 : sensor B (0x76), sensor C (0x77)
-//   I2C bus 1  SDA 25 / SCL 26 : sensor A (0x76), powered from Pi GPIO23
+//   I2C bus 0  SDA 21 / SCL 22 : sensor B (0x76)
+//   I2C bus 1  SDA 25 / SCL 26 : sensor C (0x77, or 0x76 if SDO is low),
+//                                sensor A (0x76), powered from Pi GPIO23
+//   (C moved to bus 1 because on this build it jammed bus 0 when shared with B)
 //   TFT (SPI)  SCL 18, SDA 23, CS 5, DC 4, RES 27, BLK 3V3
 //   UART2      TX 17 -> Pi GPIO15 (RXD), RX 16 <- Pi GPIO14 (TXD), GND-GND
 //   Fault line GPIO19 -> Pi GPIO24: HIGH while sensor A is out of the vote,
@@ -58,14 +60,15 @@ struct Channel {
   TwoWire* bus;
   int busIndex;
   uint8_t addr;
+  uint8_t altAddr;  // tried if nothing answers at addr (0 = none)
   Adafruit_BMP280 dev;
   volatile bool ready;
 };
 
 Channel chans[kSensors] = {
-    {"A", &bus1, 1, 0x76, Adafruit_BMP280(&bus1), false},
-    {"B", &bus0, 0, 0x76, Adafruit_BMP280(&bus0), false},
-    {"C", &bus0, 0, 0x77, Adafruit_BMP280(&bus0), false},
+    {"A", &bus1, 1, 0x76, 0, Adafruit_BMP280(&bus1), false},
+    {"B", &bus0, 0, 0x76, 0, Adafruit_BMP280(&bus0), false},
+    {"C", &bus1, 1, 0x77, 0x76, Adafruit_BMP280(&bus1), false},
 };
 
 Adafruit_ST7789 tft(kTftCs, kTftDc, kTftRst);
@@ -211,6 +214,9 @@ static void reinitTask(void*) {
     for (auto& c : chans) {
       if (c.ready) continue;
       xSemaphoreTake(busMutex[c.busIndex], portMAX_DELAY);
+      if (!present(c) && c.altAddr) {  // wired with the other SDO level?
+        uint8_t t = c.addr; c.addr = c.altAddr; c.altAddr = t;
+      }
       if (present(c) && beginAnyChip(c)) {
         c.dev.setSampling(Adafruit_BMP280::MODE_NORMAL,
                           Adafruit_BMP280::SAMPLING_X1,  // temperature
