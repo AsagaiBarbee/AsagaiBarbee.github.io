@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AERIS ground station for the Raspberry Pi 5.
+"""AERIS ground station: runs on a laptop (USB link) or a Raspberry Pi 5 (UART link).
 
 Receives CRC-16 telemetry from the ESP32, logs it to CSV, detects link
 timeouts, injects faults (including a real power cut on sensor A through
@@ -12,8 +12,10 @@ for the portfolio site.
     python3 aeris.py power off|on        # manual sensor-A power control
     python3 aeris.py send "INJ B STUCK"  # send one raw command
 
-Requires: pyserial, gpiozero (both preinstalled or `sudo apt install
-python3-serial python3-gpiozero`).
+Requires: pyserial (`pip install pyserial`). On a Raspberry Pi 5, gpiozero is
+also used for the automatic power-cut test and fault-line timing
+(`sudo apt install python3-serial python3-gpiozero`). On a laptop, the
+power-cut test asks you to pull sensor A's VCC wire by hand.
 """
 import argparse
 import csv
@@ -32,7 +34,9 @@ try:
 except Exception:  # not on a Pi: power-cut test is skipped
     DigitalInputDevice = OutputDevice = None
 
-PORT = "/dev/ttyAMA0"
+# Laptop ground station: the ESP32's USB port (check Device Manager -> Ports).
+# Raspberry Pi 5 ground station: the GPIO UART.
+PORT = "COM7" if os.name == "nt" else "/dev/ttyAMA0"
 BAUD = 115200
 POWER_PIN = 23          # BCM numbering, physical pin 16 -> sensor A VCC
 FAULT_LINE_PIN = 24     # BCM, physical pin 18 <- ESP32 GPIO19 (HIGH = A isolated)
@@ -85,7 +89,13 @@ class Link:
     """Serial link to the ESP32: reader thread, pinger, CSV logger."""
 
     def __init__(self, port, baud, csv_path=None):
-        self.ser = serial.Serial(port, baud, timeout=0.05)
+        # Open without toggling DTR/RTS: on the ESP32's USB port those lines
+        # drive EN/BOOT, and toggling them would reset or stall the board.
+        self.ser = serial.Serial()
+        self.ser.port, self.ser.baudrate, self.ser.timeout = port, baud, 0.05
+        self.ser.dtr = False
+        self.ser.rts = False
+        self.ser.open()
         self.lock = threading.Lock()
         self.frames = []          # every valid AER frame (dicts)
         self.boots = []           # (pi_time, reason)
@@ -138,6 +148,8 @@ class Link:
 
     def _handle(self, line):
         now = time.monotonic()
+        if not line.startswith("$"):
+            return  # debug output ('#'), boot ROM text: not telemetry frames
         try:
             kind, f = parse_frame(line)
         except CRCError:
@@ -255,9 +267,32 @@ def t_normal(link, power):
     }
 
 
+def t_power_cut_manual(link):
+    """Laptop ground station: the operator pulls sensor A's VCC wire by hand."""
+    print("\n  >>> Pull sensor A's VCC wire out now (30 s)...")
+    fr = link.wait_for(lambda f: not in_vote(f, 0), 30.0)
+    if not fr:
+        return {"passed": False, "notes": "sensor A was never excluded (wire not pulled?)"}
+    window = link.frames_since(fr["pi_time"] - 1.0)
+    gap = any(f["out"] is None for f in window)
+    ok = fr["health"][0] in ("N", "T") and fr["state"] == "DEGRADED" and not gap
+    print("  >>> Plug sensor A's VCC wire back in (30 s)...")
+    t_on = time.monotonic()
+    back = link.wait_for(lambda f: in_vote(f, 0) and f["state"] == "NOMINAL", 30.0)
+    return {
+        "passed": ok and back is not None,
+        "device_latency_ms": fr["latency_ms"],
+        "rejoin_s": round(back["pi_time"] - t_on, 2) if back else None,
+        "notes": f"real power cut by hand (VCC wire pulled); health={fr['health']} "
+                 f"state={fr['state']}; output gap={gap}",
+    }
+
+
 def t_power_cut(link, power):
     if power is None:
-        return {"passed": False, "notes": "skipped: gpiozero not available"}
+        if sys.stdin.isatty():
+            return t_power_cut_manual(link)
+        return {"passed": False, "notes": "skipped: no GPIO and no operator"}
     # Independent timing: the ESP32 raises its fault line the moment sensor A
     # leaves the vote; the Pi timestamps that edge against its own power cut.
     edge = {}
@@ -489,8 +524,11 @@ def main():
         except KeyboardInterrupt:
             dev.close()
     elif args.cmd == "send":
-        with serial.Serial(args.port, BAUD) as ser:
-            ser.write(make_command(args.text))
+        ser = serial.Serial()
+        ser.port, ser.baudrate, ser.dtr, ser.rts = args.port, BAUD, False, False
+        ser.open()
+        ser.write(make_command(args.text))
+        ser.close()
 
 
 if __name__ == "__main__":

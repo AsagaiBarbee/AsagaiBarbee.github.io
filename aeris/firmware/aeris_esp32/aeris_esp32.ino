@@ -45,6 +45,11 @@ constexpr int kSdaA = 32, kSclA = 33;  // sensor A (also bus 1, own pins)
 constexpr int kUartRx = 16, kUartTx = 17;
 constexpr int kTftCs = 5, kTftDc = 4, kTftRst = 27;  // SPI: SCK 18, MOSI 23
 constexpr int kFaultLinePin = 19;
+// Ground-station link. true: frames go over the USB cable to a laptop running
+// aeris.py (debug lines start with '#', which aeris.py ignores).
+// false: frames go over UART2 (GPIO17/16) to a Raspberry Pi 5.
+constexpr bool kLinkOverUsb = true;
+HardwareSerial& gLink = kLinkOverUsb ? Serial : Serial2;
 constexpr uint16_t kBus1TimeoutMs = 10;  // a dead sensor A must not stall anything
 constexpr uint32_t kBaud = 115200;
 constexpr uint32_t kSamplePeriodMs = 20;     // 50 Hz
@@ -261,8 +266,8 @@ static void sendFrame(String body) {
     int pos = 1 + (gSeq % (body.length() > 1 ? body.length() : 1));
     frame.setCharAt(pos, frame[pos] ^ 0x01);
   }
-  Serial2.print(frame);
-  Serial2.print("\r\n");
+  gLink.print(frame);
+  gLink.print("\r\n");
 }
 
 static String fmt(float v) { return isnan(v) ? String("nan") : String(v, 2); }
@@ -358,8 +363,8 @@ static void handleCommand(const String& line) {
 
 static void pollUart() {
   static String buf;
-  while (Serial2.available()) {
-    char ch = Serial2.read();
+  while (gLink.available()) {
+    char ch = gLink.read();
     if (ch == '\n' || ch == '\r') {
       if (buf.length()) handleCommand(buf);
       buf = "";
@@ -427,7 +432,7 @@ static void drawDisplay() {
   tft.print(line);
   tft.setTextColor(piOk ? ST77XX_GREEN : ST77XX_RED, ST77XX_BLACK);
   tft.setCursor(8, 208);
-  tft.print(piOk ? "PI LINK OK    " : "PI LINK LOST  ");
+  tft.print(piOk ? "LINK OK       " : "LINK LOST     ");
 }
 
 // Plain-text status on the USB serial port (Arduino Serial Monitor, 115200).
@@ -439,13 +444,13 @@ static void printDebug() {
   o = gOut;
   for (int i = 0; i < kSensors; i++) { st[i] = gStat[i]; raw[i] = gRaw[i]; }
   xSemaphoreGive(dataMutex);
-  Serial.printf("[%lus] %s out=%s", (unsigned long)(millis() / 1000), stateName(o.state),
+  Serial.printf("# [%lus] %s out=%s", (unsigned long)(millis() / 1000), stateName(o.state),
                 o.valid ? String(o.value, 2).c_str() : "INVALID");
   for (int i = 0; i < kSensors; i++) {
     Serial.printf("  %s:%s %s%s", chans[i].name, isnan(raw[i]) ? "----" : String(raw[i], 2).c_str(),
                   healthName(st[i].health), st[i].inVote ? "*" : "");
   }
-  Serial.printf("  failovers=%u lat=%ums pi=%s\n", (unsigned)o.failovers, (unsigned)o.lastLatencyMs,
+  Serial.printf("  failovers=%u lat=%ums link=%s\n", (unsigned)o.failovers, (unsigned)o.lastLatencyMs,
                 millis() - gLastPingMs < kPiLinkTimeoutMs ? "OK" : "LOST");
 }
 
@@ -483,13 +488,13 @@ void setup() {
   tft.setTextColor(ST77XX_WHITE, ST77XX_BLACK);
   tft.setCursor(20, 110);
   tft.print("AERIS starting...");
-  Serial.println("AERIS: display initialised");
+  Serial.println("# AERIS: display initialised");
   delay(800);
   tft.fillScreen(ST77XX_BLACK);  // clear the splash before the status screen
 
   // Tell the Pi why we booted (a TASK_WDT reason proves watchdog recovery).
   sendFrame(String("BOOT,") + resetReasonName(esp_reset_reason()));
-  Serial.printf("AERIS boot: reset reason %s\n", resetReasonName(esp_reset_reason()));
+  Serial.printf("# AERIS boot: reset reason %s\n", resetReasonName(esp_reset_reason()));
 
   xTaskCreatePinnedToCore(samplerTask, "sampler", 4096, nullptr, 3, nullptr, 1);
   xTaskCreatePinnedToCore(reinitTask, "reinit", 4096, nullptr, 1, nullptr, 0);
