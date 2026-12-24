@@ -43,7 +43,8 @@ sim/                    host ESP32 simulator + end-to-end run (no hardware neede
 |---|---|---|
 | Sensor A VCC | Pi GPIO23 (pin 16) | Pi switches A's power for the hardware fault test |
 | Sensor A GND | ESP32 GND | |
-| Sensor A SDA / SCL | ESP32 GPIO25 / GPIO26 | A has its own I²C bus, so cutting its power can't hang B and C |
+| Sensor A SDA / SCL | ESP32 GPIO32 / GPIO33 | A has wires of its own (bus 1, switched by firmware), so cutting its power can't hang the others or be back-powered by their pull-ups |
+| Sensor C SDA / SCL | ESP32 GPIO25 / GPIO26 | bus 1; C jammed bus 0 when shared with B on this build |
 | Sensor A SDO / CSB | GND / 3V3 | address 0x76; CSB high selects I²C mode |
 | Sensor B VCC / GND | ESP32 3V3 / GND | |
 | Sensor B SDA / SCL | ESP32 GPIO21 / GPIO22 | SDO → GND (0x76), CSB → 3V3 |

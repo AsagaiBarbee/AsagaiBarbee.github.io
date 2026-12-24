@@ -14,9 +14,11 @@
 //
 // Wiring (see aeris/README.md for the full table):
 //   I2C bus 0  SDA 21 / SCL 22 : sensor B (0x76)
-//   I2C bus 1  SDA 25 / SCL 26 : sensor C (0x77, or 0x76 if SDO is low),
-//                                sensor A (0x76), powered from Pi GPIO23
-//   (C moved to bus 1 because on this build it jammed bus 0 when shared with B)
+//   I2C bus 1  SDA 25 / SCL 26 : sensor C (0x77 or 0x76)
+//   I2C bus 1  SDA 32 / SCL 33 : sensor A (0x76 or 0x77), powered from Pi GPIO23
+//   Bus 1 is switched between C's pins and A's pins on every access, so A sits
+//   on wires of its own: when its power is cut, no other board's pull-ups can
+//   back-power it. (C moved off bus 0 because it jammed it when shared with B.)
 //   TFT (SPI)  SCL 18, SDA 23, CS 5, DC 4, RES 27, BLK 3V3
 //   UART2      TX 17 -> Pi GPIO15 (RXD), RX 16 <- Pi GPIO14 (TXD), GND-GND
 //   Fault line GPIO19 -> Pi GPIO24: HIGH while sensor A is out of the vote,
@@ -38,7 +40,8 @@ using namespace aeris;
 
 // ---------- pins and timing ----------
 constexpr int kSda0 = 21, kScl0 = 22;
-constexpr int kSda1 = 25, kScl1 = 26;
+constexpr int kSda1 = 25, kScl1 = 26;  // sensor C
+constexpr int kSdaA = 32, kSclA = 33;  // sensor A (also bus 1, own pins)
 constexpr int kUartRx = 16, kUartTx = 17;
 constexpr int kTftCs = 5, kTftDc = 4, kTftRst = 27;  // SPI: SCK 18, MOSI 23
 constexpr int kFaultLinePin = 19;
@@ -61,14 +64,15 @@ struct Channel {
   int busIndex;
   uint8_t addr;
   uint8_t altAddr;  // tried if nothing answers at addr (0 = none)
+  int sda, scl;     // pins this sensor's bus must use
   Adafruit_BMP280 dev;
   volatile bool ready;
 };
 
 Channel chans[kSensors] = {
-    {"A", &bus1, 1, 0x76, 0, Adafruit_BMP280(&bus1), false},
-    {"B", &bus0, 0, 0x76, 0, Adafruit_BMP280(&bus0), false},
-    {"C", &bus1, 1, 0x77, 0x76, Adafruit_BMP280(&bus1), false},
+    {"A", &bus1, 1, 0x76, 0x77, kSdaA, kSclA, Adafruit_BMP280(&bus1), false},
+    {"B", &bus0, 0, 0x76, 0, kSda0, kScl0, Adafruit_BMP280(&bus0), false},
+    {"C", &bus1, 1, 0x77, 0x76, kSda1, kScl1, Adafruit_BMP280(&bus1), false},
 };
 
 Adafruit_ST7789 tft(kTftCs, kTftDc, kTftRst);
@@ -94,6 +98,19 @@ uint32_t gSeq = 0;
 uint32_t gCmdErrors = 0;
 
 // ---------- sensors ----------
+// Bus 1 serves two sensors on different pins. Call with busMutex held.
+static int gBus1Sda = kSda1, gBus1Scl = kScl1;
+static void selectPins(Channel& c) {
+  if (c.busIndex != 1 || (c.sda == gBus1Sda && c.scl == gBus1Scl)) return;
+  bus1.end();
+  bus1.begin(c.sda, c.scl, 400000);
+  bus1.setTimeOut(kBus1TimeoutMs);
+  gpio_pullup_dis((gpio_num_t)c.sda);  // each board has its own pull-ups
+  gpio_pullup_dis((gpio_num_t)c.scl);
+  gBus1Sda = c.sda;
+  gBus1Scl = c.scl;
+}
+
 static bool present(Channel& c) {
   c.bus->beginTransmission(c.addr);
   return c.bus->endTransmission() == 0;
@@ -123,6 +140,7 @@ static Sample readChannel(Channel& c) {
   Sample s{false, NAN, NAN};
   if (!c.ready) return s;  // re-init happens in reinitTask, never here
   if (xSemaphoreTake(busMutex[c.busIndex], 0) != pdTRUE) return s;
+  selectPins(c);
   if (!present(c) || !inNormalMode(c)) {
     c.ready = false;  // unplugged, unpowered, or power-cycled -> re-initialise
   } else {
@@ -214,6 +232,7 @@ static void reinitTask(void*) {
     for (auto& c : chans) {
       if (c.ready) continue;
       xSemaphoreTake(busMutex[c.busIndex], portMAX_DELAY);
+      selectPins(c);
       if (!present(c) && c.altAddr) {  // wired with the other SDO level?
         uint8_t t = c.addr; c.addr = c.altAddr; c.altAddr = t;
       }
