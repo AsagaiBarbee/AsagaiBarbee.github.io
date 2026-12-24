@@ -89,7 +89,7 @@ SensorStatus gStat[kSensors];
 float gRaw[kSensors] = {NAN, NAN, NAN};
 
 // ---------- software fault injection (set by Pi commands) ----------
-enum class Inject : uint8_t { None, Range, Spike, Stuck, Drift, Flicker };
+enum class Inject : uint8_t { None, Range, Spike, Stuck, Drift, Flicker, Dead };
 Inject gInject[kSensors] = {Inject::None, Inject::None, Inject::None};
 float gDrift[kSensors] = {0, 0, 0};
 Sample gFrozen[kSensors];
@@ -183,6 +183,10 @@ static void applyInjection(int i, Sample& s) {
       break;
     case Inject::Flicker:
       if ((gFlickerTick[i]++ / 3) % 2 == 0) s.value = 150.0f;
+      break;
+    case Inject::Dead:  // sensor goes silent, as if its power were cut
+      s.fresh = false;
+      s.value = NAN;
       break;
   }
 }
@@ -332,7 +336,7 @@ static void handleCommand(const String& line) {
       gFlickerTick[i] = 0;
     }
     xSemaphoreGive(dataMutex);
-  } else if (body.startsWith("INJ ")) {  // INJ <A|B|C> <RANGE|SPIKE|STUCK|DRIFT|FLICKER>
+  } else if (body.startsWith("INJ ")) {  // INJ <A|B|C> <RANGE|SPIKE|STUCK|DRIFT|FLICKER|DEAD>
     int sp = body.indexOf(' ', 4);
     int i = sensorIndex(body.substring(4, sp));
     String mode = body.substring(sp + 1);
@@ -341,6 +345,7 @@ static void handleCommand(const String& line) {
              : mode == "STUCK" ? Inject::Stuck
              : mode == "DRIFT" ? Inject::Drift
              : mode == "FLICKER" ? Inject::Flicker
+             : mode == "DEAD" ? Inject::Dead
                                  : Inject::None;
     if (i >= 0) {
       xSemaphoreTake(dataMutex, portMAX_DELAY);
@@ -505,7 +510,9 @@ void loop() {
   pollUart();
   uint32_t now = millis();
   if ((int32_t)(now - nextTx) >= 0) {
-    nextTx = now + kTelemetryPeriodMs;
+    // Fixed-rate schedule: a slow screen redraw must not stretch the period.
+    nextTx += kTelemetryPeriodMs;
+    if ((int32_t)(now - nextTx) >= (int32_t)kTelemetryPeriodMs) nextTx = now + kTelemetryPeriodMs;
     if ((int32_t)(now - gMuteUntil) >= 0) sendTelemetry();  // MUTE simulates a dead link
   }
   if ((int32_t)(now - nextDraw) >= 0) {

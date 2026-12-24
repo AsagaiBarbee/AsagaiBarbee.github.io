@@ -288,11 +288,39 @@ def t_power_cut_manual(link):
     }
 
 
+def t_power_cut_soft(link):
+    """Laptop ground station: the ESP32 silences sensor A (INJ A DEAD), so the
+    fault path is the same one a real power cut takes: no fresh samples,
+    timeout, exclusion, failover."""
+    t0 = time.monotonic()
+    link.send("INJ A DEAD")
+    fr = link.wait_for(lambda f: not in_vote(f, 0), 3.0)
+    if not fr:
+        link.send("CLEAR")
+        return {"passed": False, "notes": "sensor A was never excluded"}
+    window = link.frames_since(t0)
+    gap = any(f["out"] is None for f in window)
+    ok = fr["state"] == "DEGRADED" and not gap
+    time.sleep(1.0)
+    t_on = time.monotonic()
+    link.send("CLEAR")
+    back = link.wait_for(lambda f: in_vote(f, 0) and f["state"] == "NOMINAL", 5.0)
+    return {
+        "passed": ok and back is not None,
+        "device_latency_ms": fr["latency_ms"],
+        "end_to_end_ms": round((fr["pi_time"] - t0) * 1000),
+        "rejoin_s": round(back["pi_time"] - t_on, 2) if back else None,
+        "notes": f"sensor A silenced in firmware (INJ A DEAD); health={fr['health']} "
+                 f"state={fr['state']}; output gap={gap}",
+    }
+
+
+MANUAL_POWER_CUT = False  # set by --manual-power-cut
+
+
 def t_power_cut(link, power):
     if power is None:
-        if sys.stdin.isatty():
-            return t_power_cut_manual(link)
-        return {"passed": False, "notes": "skipped: no GPIO and no operator"}
+        return t_power_cut_manual(link) if MANUAL_POWER_CUT else t_power_cut_soft(link)
     # Independent timing: the ESP32 raises its fault line the moment sensor A
     # leaves the vote; the Pi timestamps that edge against its own power cut.
     edge = {}
@@ -421,7 +449,7 @@ def t_watchdog(link, power):
 
 TESTS = [
     ("normal", "Normal operation", t_normal),
-    ("power_cut", "Primary sensor power cut (hardware)", t_power_cut),
+    ("power_cut", "Primary sensor lost (power cut)", t_power_cut),
     ("invalid", "Invalid reading rejected", t_invalid),
     ("spike", "Spike caught by slew-rate check", t_spike),
     ("stuck", "Stuck-at sensor detected", t_stuck),
@@ -503,6 +531,8 @@ def main():
     sub.add_parser("log")
     t = sub.add_parser("test")
     t.add_argument("--only", nargs="*", choices=[k for k, _, _ in TESTS])
+    t.add_argument("--manual-power-cut", action="store_true",
+                   help="laptop only: pull sensor A's VCC wire by hand instead of INJ A DEAD")
     pw = sub.add_parser("power")
     pw.add_argument("state", choices=["on", "off"])
     s = sub.add_parser("send")
@@ -510,6 +540,8 @@ def main():
     args = p.parse_args()
 
     if args.cmd == "test":
+        global MANUAL_POWER_CUT
+        MANUAL_POWER_CUT = args.manual_power_cut
         run_tests(args)
     elif args.cmd == "log":
         run_log(args)

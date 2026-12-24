@@ -23,7 +23,7 @@ int main(int argc,char**argv){
   bool boot_wdt=false;
  restart:
   ms0=0; ms0=millis();
-  FaultManager fm; enum Inj{None,Range,Spike,Stuck,Drift,Flicker}; Inj inj[3]={None,None,None}; float drift[3]={0,0,0}; Sample frozen[3]; bool fz[3]={0,0,0}; unsigned fl[3]={0,0,0};
+  FaultManager fm; enum Inj{None,Range,Spike,Stuck,Drift,Flicker,Dead}; Inj inj[3]={None,None,None}; float drift[3]={0,0,0}; Sample frozen[3]; bool fz[3]={0,0,0}; unsigned fl[3]={0,0,0};
   int flips=0; uint32_t mute=0, seq=0; bool hang=false; int tick=0; Output o; float raw[3]; uint32_t aOffSince=0; bool aReady=true;
   { int z=0; sendFrame(std::string("BOOT,")+(boot_wdt?"TASK_WDT":"POWERON"),z,0); }
   uint32_t nextTx=0;
@@ -34,7 +34,7 @@ int main(int argc,char**argv){
       size_t st=line.rfind('*'); if(line.empty()||line[0]!='!'||st==std::string::npos) continue; std::string body=line.substr(1,st-1);
       if(crc16_ccitt((const uint8_t*)body.data(),body.size())!=strtoul(line.substr(st+1).c_str(),0,16)) continue;
       if(body=="CLEAR"){for(int i=0;i<3;i++){inj[i]=None;drift[i]=0;fz[i]=0;fl[i]=0;}}
-      else if(body.rfind("INJ ",0)==0){int i=body[4]-'A'; std::string m=body.substr(6); inj[i]=m=="RANGE"?Range:m=="SPIKE"?Spike:m=="STUCK"?Stuck:m=="DRIFT"?Drift:m=="FLICKER"?Flicker:None; drift[i]=0;fz[i]=0;fl[i]=0;}
+      else if(body.rfind("INJ ",0)==0){int i=body[4]-'A'; std::string m=body.substr(6); inj[i]=m=="RANGE"?Range:m=="SPIKE"?Spike:m=="STUCK"?Stuck:m=="DRIFT"?Drift:m=="FLICKER"?Flicker:m=="DEAD"?Dead:None; drift[i]=0;fz[i]=0;fl[i]=0;}
       else if(body.rfind("BITFLIP ",0)==0) flips=atoi(body.c_str()+8);
       else if(body.rfind("MUTE ",0)==0) mute=now+atoi(body.c_str()+5);
       else if(body=="HANG") hang=true; }
@@ -45,7 +45,7 @@ int main(int argc,char**argv){
     Sample s[3];
     for(int i=0;i<3;i++){ float noise=0.01f*((tick*7+i*3)%5-2); s[i]={true,23.0f+noise,101325.0f+(float)((tick*13+i*5)%9)}; }
     if(!aReady) s[0].fresh=false;
-    for(int i=0;i<3;i++){ if(!s[i].fresh) continue; switch(inj[i]){case Range:s[i].value=150;break;case Spike:s[i].value+=20;inj[i]=None;break;case Stuck:if(!fz[i]){frozen[i]=s[i];fz[i]=1;}s[i]=frozen[i];break;case Drift:drift[i]+=0.02f;s[i].value+=drift[i];break;case Flicker:if((fl[i]++/3)%2==0)s[i].value=150;break;default:break;} raw[i]=s[i].value; }
+    for(int i=0;i<3;i++){ if(!s[i].fresh) continue; switch(inj[i]){case Range:s[i].value=150;break;case Spike:s[i].value+=20;inj[i]=None;break;case Stuck:if(!fz[i]){frozen[i]=s[i];fz[i]=1;}s[i]=frozen[i];break;case Drift:drift[i]+=0.02f;s[i].value+=drift[i];break;case Flicker:if((fl[i]++/3)%2==0)s[i].value=150;break;case Dead:s[i].fresh=false;break;default:break;} raw[i]=s[i].value; }
     for(int i=0;i<3;i++) if(!s[i].fresh) raw[i]=NAN;
     o=fm.update(now,s);
     if((int32_t)(now-nextTx)>=0){ nextTx=now+100; if((int32_t)(now-mute)>=0){ std::string h; for(int i=0;i<3;i++) h+=healthCode(fm.status(i).health);
