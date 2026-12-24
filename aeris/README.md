@@ -49,7 +49,7 @@ sim/                    host ESP32 simulator + end-to-end run (no hardware neede
 | Sensor B VCC / GND | ESP32 3V3 / GND | |
 | Sensor B SDA / SCL | ESP32 GPIO21 / GPIO22 | SDO → GND (0x76), CSB → 3V3 |
 | Sensor C VCC / GND | ESP32 3V3 / GND | |
-| Sensor C SDA / SCL | ESP32 GPIO21 / GPIO22 | SDO → 3V3 (0x77), CSB → 3V3 |
+| Sensor C CSB / SDO | 3V3 / 3V3 | firmware also accepts SDO low (0x76) |
 | TFT VCC / GND | ESP32 3V3 / GND | |
 | TFT SCL / SDA | ESP32 GPIO18 / GPIO23 | SPI clock / data (labelled SCL/SDA on the board, but it is SPI) |
 | TFT CS / DC / RES | ESP32 GPIO5 / GPIO4 / GPIO27 | |
