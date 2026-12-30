@@ -93,10 +93,12 @@ class Link:
         # drive EN/BOOT, and toggling them would reset or stall the board.
         self.ser = serial.Serial()
         self.ser.port, self.ser.baudrate, self.ser.timeout = port, baud, 0.05
+        self.ser.write_timeout = 1.0
         self.ser.dtr = False
         self.ser.rts = False
         self.ser.open()
         self.lock = threading.Lock()
+        self.tx_lock = threading.Lock()
         self.frames = []          # every valid AER frame (dicts)
         self.boots = []           # (pi_time, reason)
         self.crc_errors = 0
@@ -113,7 +115,20 @@ class Link:
         threading.Thread(target=self._watch_link, daemon=True).start()
 
     def send(self, text):
-        self.ser.write(make_command(text))
+        # The pinger thread and the test thread both send. On Windows two
+        # concurrent writes share one overlapped I/O structure and can report
+        # a bogus "Write timeout", so writes are serialised and retried.
+        data = make_command(text)
+        with self.tx_lock:
+            for attempt in range(3):
+                try:
+                    self.ser.write(data)
+                    self.ser.flush()
+                    return
+                except serial.SerialTimeoutException:
+                    if attempt == 2:
+                        raise
+                    time.sleep(0.05)
 
     def _pinger(self):
         while self.running:
