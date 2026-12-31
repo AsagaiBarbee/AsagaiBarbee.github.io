@@ -1,0 +1,85 @@
+{
+  "run": "20261230-165044",
+  "results": [
+    {
+      "passed": true,
+      "notes": "50 frames (10.0 Hz), all NOMINAL=True, output 25.45 C +/- 0.005",
+      "key": "normal",
+      "title": "Normal operation"
+    },
+    {
+      "passed": true,
+      "device_latency_ms": 220,
+      "end_to_end_ms": 307,
+      "rejoin_s": 0.29,
+      "notes": "sensor A silenced in firmware (INJ A DEAD); health=NOO state=DEGRADED; output gap=False",
+      "key": "power_cut",
+      "title": "Primary sensor lost (power cut)"
+    },
+    {
+      "passed": true,
+      "device_latency_ms": 0,
+      "end_to_end_ms": 185,
+      "rejoin_s": 0.31,
+      "notes": "out-of-range 150 C: health=ROO state=DEGRADED output_valid=True invalid_leaked=False",
+      "key": "invalid",
+      "title": "Invalid reading rejected"
+    },
+    {
+      "passed": true,
+      "device_latency_ms": 0,
+      "end_to_end_ms": 91,
+      "rejoin_s": 0.33,
+      "notes": "+20 C spike: health=OSO state=DEGRADED output_valid=True invalid_leaked=False",
+      "key": "spike",
+      "title": "Spike caught by slew-rate check"
+    },
+    {
+      "passed": true,
+      "device_latency_ms": 980,
+      "end_to_end_ms": 1106,
+      "rejoin_s": 0.31,
+      "notes": "frozen sensor: health=OOK state=DEGRADED output_valid=True invalid_leaked=False",
+      "key": "stuck",
+      "title": "Stuck-at sensor detected"
+    },
+    {
+      "passed": true,
+      "device_latency_ms": 180,
+      "end_to_end_ms": 1599,
+      "rejoin_s": 0.32,
+      "notes": "1 C/s drift: health=DOO state=DEGRADED output_valid=True invalid_leaked=False",
+      "key": "drift",
+      "title": "Drift isolated by 2-of-3 voter"
+    },
+    {
+      "passed": true,
+      "rejoin_s": 0.31,
+      "notes": "3 s of flicker: 1 exclusion(s), 0 rejoin(s) (want 1 and 0)",
+      "key": "chatter",
+      "title": "Recovery hysteresis (no chattering)"
+    },
+    {
+      "passed": true,
+      "notes": "5 frames corrupted after CRC, 5 rejected by CRC check, 15 clean frames accepted",
+      "key": "crc",
+      "title": "Corrupted frames rejected by CRC-16"
+    },
+    {
+      "passed": true,
+      "end_to_end_ms": 498,
+      "rejoin_s": 2.1,
+      "notes": "link silent for 2 s; timeout set at 500 ms",
+      "key": "comms",
+      "title": "Communication timeout detected"
+    },
+    {
+      "passed": true,
+      "end_to_end_ms": 4619,
+      "rejoin_s": 5.13,
+      "notes": "reset reason TASK_WDT; NOMINAL again=True",
+      "key": "watchdog",
+      "title": "Firmware hang -> watchdog recovery"
+    }
+  ]
+}

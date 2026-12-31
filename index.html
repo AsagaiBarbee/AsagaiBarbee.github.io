@@ -106,7 +106,7 @@ nav a{text-decoration:none;opacity:.85;padding:6px 0}nav a:hover{opacity:1;text-
       <button id="fFlk">Flicker</button><button class="sys" id="fCrc">Corrupt frames</button><button class="sys" id="fLnk">Cut link</button><button class="sys" id="fHng">Hang firmware</button><button id="rec">Recover all</button>
     </div>
     <div class="log" id="log" aria-live="polite"></div>
-    <div class="note">This runs the same fault-management rules as the AERIS firmware, ported to JavaScript, with temperature in °C. Hardware build in progress.</div>
+    <div class="note">This runs the same fault-management rules as the AERIS firmware, ported to JavaScript, with temperature in °C. The real build passed all 10 tests on hardware on Dec 30, 2026.</div>
   </div>
 </div></section>
 
@@ -134,15 +134,15 @@ th{font-size:14px;color:var(--sub);font-weight:600}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--sub)}.stack td:empty{display:none}}
 </style>
 <section id="aeris" class="band"><div class="wrap">
-  <span class="badge">In development · firmware and tests written · hardware target Dec 30, 2026</span>
+  <span class="badge">Prototype complete · 10/10 tests passed on hardware · Dec 30, 2026</span>
   <h2>AERIS: a sensor system that survives its own failures</h2>
-  <p>Aircraft and spacecraft can't trust a single sensor, so AERIS doesn't either. Three sensors are cross-checked 50 times a second on an ESP32 running FreeRTOS. Every fault is detected, isolated and recovered from automatically, and each failover is timed. A Raspberry Pi 5 logs CRC-protected telemetry, injects faults, including a real power cut, and turns every test into recorded evidence.</p>
+  <p>Aircraft and spacecraft can't trust a single sensor, so AERIS doesn't either. Three sensors are cross-checked 50 times a second on an ESP32 running FreeRTOS. Every fault is detected, isolated and recovered from automatically, and each failover is timed. A ground station logs CRC-protected telemetry, injects faults and turns every test into recorded evidence. On the bench prototype the ground station is my laptop over USB; a Raspberry Pi version with a GPIO-switched power cut comes next.</p>
   <div class="arch">
-    <div class="box"><b>3× BMP280</b><small>Sensor A on its own I²C bus; B and C share the second</small></div>
+    <div class="box"><b>3× BMP280</b><small>Sensor B on I²C bus 0; A and C on bus 1, each on its own pins, switched by firmware</small></div>
     <i>I²C →</i>
     <div class="box core"><b>ESP32 · FreeRTOS</b><small>50 Hz sampler task, fault manager, 2-of-3 voter, colour TFT status, 2 s hardware watchdog</small></div>
-    <i>UART + CRC-16 ⇄</i>
-    <div class="box"><b>Raspberry Pi 5</b><small>Telemetry logger, link monitor, fault injector, automated test runner. GPIO23 cuts sensor A's power.</small></div>
+    <i>Serial + CRC-16 ⇄</i>
+    <div class="box"><b>Ground station</b><small>Python telemetry logger, link monitor, fault injector and automated test runner. Laptop over USB today; Raspberry Pi over UART next.</small></div>
   </div>
   <div class="grid2">
     <div>
@@ -151,11 +151,11 @@ th{font-size:14px;color:var(--sub);font-weight:600}
     </div>
     <div>
       <h3>Test evidence</h3>
-      <p style="color:var(--sub);margin-bottom:6px">Every scenario is automated in the Pi test runner. The simulation column comes from the real fault-manager code running against a simulated ESP32. Hardware results replace it as the bench runs are recorded.</p>
+      <p style="color:var(--sub);margin-bottom:6px">Every scenario is automated in the ground-station test runner. The simulation column comes from the real fault-manager code running against a simulated ESP32; the hardware column is the bench run of Dec 30, 2026 on the real ESP32 and sensors (<a href="https://github.com/AsagaiBarbee/AsagaiBarbee.github.io/tree/main/aeris/results/hardware-2026-12-30">raw results and telemetry</a>).</p>
       <table class="stack"><thead><tr><th>Scenario</th><th>Simulation</th><th>Hardware</th></tr></thead><tbody id="tests"></tbody></table>
     </div>
   </div>
-  <h3 style="margin-top:36px">Roadmap to the prototype</h3>
+  <h3 style="margin-top:36px">Roadmap</h3>
   <div class="road" id="road"></div>
   <p class="src">Code: <a href="https://github.com/AsagaiBarbee/AsagaiBarbee.github.io/tree/main/aeris">firmware, ground station, unit tests and simulator on GitHub</a></p>
 </div></section>
@@ -259,10 +259,10 @@ footer{padding:18px max(5vw,16px);font-size:14px;color:var(--sub)}
 const fdir=[["Timeout","Dead or unplugged sensor","No fresh sample for 200 ms"],["Range","Impossible values","Outside −40 to 85 °C"],["Slew rate","Spikes, EMI glitches","Faster than 5 °C/s"],["Stuck-at","Frozen sensor","Identical temp and pressure for 1 s"],["2-of-3 voter","Slow drift","Over 1.5 °C from the median for 10 samples"],["Hysteresis","Chattering","10 clean samples before rejoining"],["CRC-16","Corrupted frames","Checked on every UART frame"],["Link timeout","Dead comms link","No frame for 500 ms"],["Watchdog","Firmware hang","2 s, resets and reports the cause"]];
 document.getElementById('fdir').innerHTML=fdir.map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');
 
-const tests=[["Normal operation","Pass · 9.8 Hz telemetry"],["Primary sensor power cut","Pass · 202 ms detect"],["Invalid reading rejected","Pass · 0 ms"],["Spike (slew rate)","Pass · 0 ms"],["Frozen sensor (stuck-at)","Pass · 988 ms"],["Drift (2-of-3 voter)","Pass · isolated"],["No chattering on recovery","Pass · 1 exclusion, 0 flaps"],["Corrupted frames (CRC-16)","Pass · 5 of 5 rejected"],["Comms timeout","Pass · 504 ms detect"],["Firmware hang (watchdog)","Pass · TASK_WDT reset"]];
-document.getElementById('tests').innerHTML=tests.map(t=>`<tr><td><b>${t[0]}</b></td><td class="pass">${t[1]}</td><td class="pend">Pending</td></tr>`).join('');
+const tests=[["Normal operation","Pass · 9.8 Hz telemetry","Pass · 10.0 Hz, 25.45 ± 0.005 °C"],["Primary sensor lost","Pass · 202 ms detect","Pass · 220 ms failover, no output gap"],["Invalid reading rejected","Pass · 0 ms","Pass · 0 ms, never reached output"],["Spike (slew rate)","Pass · 0 ms","Pass · 0 ms"],["Frozen sensor (stuck-at)","Pass · 988 ms","Pass · 980 ms"],["Drift (2-of-3 voter)","Pass · isolated","Pass · isolated"],["No chattering on recovery","Pass · 1 exclusion, 0 flaps","Pass · 1 exclusion, 0 flaps"],["Corrupted frames (CRC-16)","Pass · 5 of 5 rejected","Pass · 5 of 5 rejected"],["Comms timeout","Pass · 504 ms detect","Pass · 498 ms detect"],["Firmware hang (watchdog)","Pass · TASK_WDT reset","Pass · TASK_WDT reset, nominal in 5.1 s"]];
+document.getElementById('tests').innerHTML=tests.map(t=>`<tr><td><b>${t[0]}</b></td><td class="pass">${t[1]}</td><td class="pass">${t[2]}</td></tr>`).join('');
 
-const road=[["Dec 21",1,"Firmware, Pi test runner, unit tests and simulator written; all tests pass in simulation"],["Dec 23",0,"Sensors arrive. Wire sensors, TFT and UART; flash ESP32; all three sensors reading"],["Dec 24–25",0,"Pi UART and GPIO power cut working; aeris.py log shows live CRC-checked telemetry"],["Dec 26–27",0,"Run the full hardware test suite; tune limits if real noise needs it"],["Dec 28",0,"Clean rerun of all 10 tests; save results, photos of the screen during each fault"],["Dec 29–30",0,"Record a 2-minute demo video; put hardware numbers on this page"]];
+const road=[["Dec 21",1,"Firmware, test runner, unit tests and simulator written; all tests pass in simulation"],["Dec 23",1,"Three sensors, TFT and ESP32 wired; voter running on hardware (NOMINAL, DEGRADED and DISAGREE seen live)"],["Dec 23",1,"Laptop ground station over USB: live CRC-checked telemetry at 10 Hz"],["Dec 30",1,"All 10 automated tests pass on hardware; results and telemetry saved"],["Jan 2027",0,"Raspberry Pi ground station over UART; GPIO-switched power cut and fault-line latency timing"],["Next",0,"CAN bus between two ESP32 nodes; Pico hardware-in-the-loop fault injector; RC-car platform with limp mode and safe stop"]];
 document.getElementById('road').innerHTML=road.map(r=>`<div class="r"><b>${r[0]}</b><div class="${r[1]?'done':''}">${r[1]?'Done: ':''}${r[2]}</div></div>`).join('');
 
 /* ---- Fault manager: same rules as aeris/firmware/aeris_esp32/fault_manager.cpp ---- */

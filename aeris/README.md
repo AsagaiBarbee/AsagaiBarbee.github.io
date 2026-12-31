@@ -1,8 +1,10 @@
 # AERIS: fault-tolerant sensor node
 
-AERIS keeps a measurement trustworthy when its own sensors, wiring or firmware fail. Three BMP280 temperature/pressure sensors are cross-checked by an ESP32 running FreeRTOS. Every fault is detected, isolated and recovered from automatically. A Raspberry Pi 5 logs CRC-protected telemetry, injects faults (including a real power cut) and produces the test evidence.
+AERIS keeps a measurement trustworthy when its own sensors, wiring or firmware fail. Three BMP280 temperature/pressure sensors are cross-checked by an ESP32 running FreeRTOS. Every fault is detected, isolated and recovered from automatically. A Python ground station logs CRC-protected telemetry, injects faults and produces the test evidence. It runs on a laptop over USB today and on a Raspberry Pi over UART (with a GPIO-switched power cut) next.
 
-**Status:** firmware, ground station and test suite are written. The logic passes 10 host unit-test groups and a 10/10 end-to-end run against a simulated ESP32. Hardware bring-up is in progress, with the prototype target of December 30, 2026.
+**Status:** prototype complete. On December 30, 2026 the real hardware passed all 10 automated tests ([results and telemetry](results/hardware-2026-12-30/)). The logic also passes 10 host unit-test groups and a 10/10 end-to-end run against a simulated ESP32.
+
+**Running on a laptop:** set `kLinkOverUsb = true` in the firmware (the default), close the Arduino Serial Monitor, then run `python aeris.py test` (Windows uses COM7 by default; pass `--port` if yours differs). **On a Raspberry Pi:** set `kLinkOverUsb = false`, wire UART2 as below, and run the same command.
 
 ## Fault detection, isolation and recovery (FDIR)
 
@@ -25,7 +27,8 @@ Failover latency (fault onset → exclusion) is measured on the ESP32 and end to
 
 ```
 firmware/aeris_esp32/   ESP32 sketch, fault manager, CRC
-pi/aeris.py             Pi 5 ground station: logger, fault injection, test runner
+pi/aeris.py             ground station (laptop or Pi): logger, fault injection, test runner
+results/                hardware test runs
 test/                   host unit tests for the fault manager
 sim/                    host ESP32 simulator + end-to-end run (no hardware needed)
 ```
